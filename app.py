@@ -1,0 +1,150 @@
+"""Streamlit EHR Pathway & Longitudinal Care-Gap Clinical Cockpit."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+from ehrmart.analytics import simulate_care_coordinator_capacity
+from ehrmart.pipeline import run_pipeline
+
+ROOT = Path(__file__).resolve().parent
+SNAPSHOT_PATH = ROOT / "assets" / "readout_snapshot.json"
+PATIENT_CSV = ROOT / "data" / "export" / "patient_cohort_summary.csv"
+LOD_CSV = ROOT / "data" / "export" / "payer_condition_lod_benchmarks.csv"
+
+st.set_page_config(
+    page_title="Synthea Care-Gap & Chronic Pathway Cockpit",
+    page_icon=":hospital:",
+    layout="wide",
+)
+
+
+@st.cache_data
+def load_cockpit_assets():
+    if not (SNAPSHOT_PATH.exists() and PATIENT_CSV.exists() and LOD_CSV.exists()):
+        run_pipeline(ROOT)
+    snapshot = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    patient_df = pd.read_csv(PATIENT_CSV)
+    lod_df = pd.read_csv(LOD_CSV)
+    return snapshot, patient_df, lod_df
+
+
+snapshot, patient_df, lod_df = load_cockpit_assets()
+cs = snapshot["cohort_summary"]
+
+st.title("Longitudinal Patient Care-Gap & Chronic Disease Pathway Cockpit")
+st.caption(
+    "MITRE Synthea Relational EHR Model | DuckDB Episode Mart | "
+    "Nested Tableau Public LOD Benchmarks & Care-Coordinator Capacity Simulator"
+)
+
+kpi1, kpi2, kpi3, kpi4, kpi5 = st.columns(5)
+kpi1.metric("Chronic Patients", f"{cs['unique_patients']:,}")
+kpi2.metric("Longitudinal Encounters", f"{cs['total_encounters']:,}")
+kpi3.metric(
+    "Nested LOD HbA1c >=9%",
+    f"{cs['patient_nested_uncontrolled_hba1c_pct']:.1f}%",
+    delta=f"Naive: {cs['naive_encounter_uncontrolled_hba1c_pct']:.1f}% (+{cs['overall_hba1c_naive_distortion_pp']:.1f} pp)",
+    delta_color="inverse",
+)
+kpi4.metric(
+    "Nested LOD BP >=140/90",
+    f"{cs['patient_nested_uncontrolled_bp_pct']:.1f}%",
+    delta=f"Naive: {cs['naive_encounter_uncontrolled_bp_pct']:.1f}% (+{cs['overall_bp_naive_distortion_pp']:.1f} pp)",
+    delta_color="inverse",
+)
+kpi5.metric(
+    "ER Visit Rate",
+    f"{cs['er_visit_rate_pct']:.2f}%",
+    delta=f"{cs['total_er_visits']:,} total ER visits",
+    delta_color="off",
+)
+
+tab1, tab2, tab3, tab4 = st.tabs(
+    [
+        "Nested LOD Benchmarks",
+        "Care-Coordinator Simulator",
+        "Pathway & Risk Deciles",
+        "Tableau LOD Spec & Charts",
+    ]
+)
+
+with tab1:
+    st.subheader("Patient-Deduplicated Nested LOD vs. Naive Encounter Average")
+    st.code(
+        "{FIXED [Payer_Name], [Condition_Code] : AVG({INCLUDE [Patient_ID] : MAX([Uncontrolled_HbA1c_Flag])})}",
+        language="sql",
+    )
+    payers = ["All Payers"] + sorted(lod_df["payer_name"].unique().tolist())
+    selected_payer = st.selectbox("Filter by Payer", payers)
+    filtered_lod = lod_df if selected_payer == "All Payers" else lod_df[lod_df["payer_name"] == selected_payer]
+    st.dataframe(
+        filtered_lod[
+            [
+                "payer_name",
+                "condition_name",
+                "unique_patients",
+                "total_encounters",
+                "avg_visits_per_patient",
+                "nested_lod_hba1c_pct",
+                "naive_encounter_hba1c_pct",
+                "hba1c_naive_distortion_pp",
+                "nested_lod_bp_pct",
+                "naive_encounter_bp_pct",
+                "er_visit_rate_pct",
+            ]
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+
+with tab2:
+    st.subheader("Care-Coordinator Capacity Parameter Simulator")
+    c1, c2, c3, c4 = st.columns(4)
+    calls_per_day = c1.slider("Outreach Calls / Nurse / Day", min_value=8, max_value=36, value=18, step=2)
+    target_decile = c2.selectbox(
+        "Target High-Risk Decile Cutoff",
+        options=[10, 9, 8, 7, 6],
+        index=1,
+        format_func=lambda d: f"Deciles {d}-10 (Top {(11 - d) * 10}%)",
+    )
+    nurse_fte = c3.slider("Care Coordinator FTE", min_value=2, max_value=12, value=4, step=1)
+    er_lift = c4.slider("ER Reduction Effectiveness (%)", min_value=15, max_value=40, value=28, step=1)
+
+    sim = simulate_care_coordinator_capacity(
+        patient_df=patient_df,
+        outreach_calls_per_nurse_day=calls_per_day,
+        target_min_decile=target_decile,
+        nurse_fte=nurse_fte,
+        er_reduction_effectiveness=er_lift / 100.0,
+    )
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Annual Call Capacity", f"{sim['annual_outreach_call_capacity']:,}")
+    m2.metric("High-Risk Patients Engaged", f"{sim['patients_engaged']:,} / {sim['eligible_high_risk_patients']:,}")
+    m3.metric("Preventable ER Visits Avoided", f"{sim['projected_er_visits_avoided']:,.1f}")
+    m4.metric("Projected Payer Savings", f"${sim['projected_payer_cost_savings_usd']:,.0f}")
+
+    st.info(
+        f"Targeting **{sim['target_cohort_label']}** with **{nurse_fte} RN FTE** at "
+        f"**{calls_per_day} calls/day** achieves **{sim['capacity_utilization_pct']}%** capacity utilization "
+        f"and **{sim['er_visits_avoided_per_100_calls']} ER visits avoided per 100 outreach calls**."
+    )
+
+with tab3:
+    st.subheader("Patient Risk Decile Stratification & LOINC Clinical Pathways")
+    dec_df = pd.DataFrame(snapshot["risk_decile_summary"])
+    st.dataframe(dec_df, use_container_width=True, hide_index=True)
+
+with tab4:
+    st.subheader("Generated Cockpit Visualizations")
+    img_col1, img_col2 = st.columns(2)
+    img_col1.image(str(ROOT / "images" / "01_nested_lod_vs_naive_payer_gap.png"), use_container_width=True)
+    img_col2.image(str(ROOT / "images" / "02_condition_care_gap_heatmap.png"), use_container_width=True)
+    img_col3, img_col4 = st.columns(2)
+    img_col3.image(str(ROOT / "images" / "03_risk_decile_er_burden.png"), use_container_width=True)
+    img_col4.image(str(ROOT / "images" / "04_care_coordinator_capacity_simulator.png"), use_container_width=True)
