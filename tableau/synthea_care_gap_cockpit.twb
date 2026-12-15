@@ -117,13 +117,13 @@
         <calculation class='tableau' formula='{ FIXED [patient_id] : SUM([er_visit_flag]) }' />
       </column>
       <column caption='Projected Preventable ER Visits Avoided' datatype='real' name='[Calculation_Projected_ER_Avoided]' role='measure' type='quantitative'>
-        <calculation class='tableau' formula='IF ATTR([patient_risk_decile]) &gt;= [Parameters].[p_Target_High_Risk_Decile] AND INDEX() &lt;= INT(([Parameters].[p_Outreach_Calls_Per_Nurse_Day] * [Parameters].[p_Care_Coordinator_FTE] * 250) / 10) THEN SUM([er_visit_flag]) * [Parameters].[p_ER_Reduction_Lift] ELSE 0 END' />
+        <calculation class='tableau' formula='IF [patient_risk_decile] &gt;= [Parameters].[p_Target_High_Risk_Decile] THEN [er_visit_flag] * [Parameters].[p_ER_Reduction_Lift] * MIN(1.0, ([Parameters].[p_Outreach_Calls_Per_Nurse_Day] * [Parameters].[p_Care_Coordinator_FTE] * 250.0) / 13000.0) ELSE 0 END' />
       </column>
       <column caption='Cohort Mean ER Visit Cost (USD)' datatype='real' name='[Calculation_Mean_ER_Cost]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='{ FIXED : SUM(IF [er_visit_flag] = 1 THEN [total_claim_cost] ELSE 0 END) / SUM([er_visit_flag]) }' />
       </column>
       <column caption='Projected Payer Cost Savings (USD)' datatype='real' name='[Calculation_Projected_Payer_Savings]' role='measure' type='quantitative'>
-        <calculation class='tableau' formula='[Calculation_Projected_ER_Avoided] * AVG([Calculation_Mean_ER_Cost])' />
+        <calculation class='tableau' formula='SUM([Calculation_Projected_ER_Avoided]) * AVG([Calculation_Mean_ER_Cost])' />
       </column>
       <layout dim-ordering='alphabetic' dim-percentage='0.5' measure-ordering='alphabetic' measure-percentage='0.5' show-structure='true' />
     </datasource>
@@ -136,24 +136,37 @@
             <datasource caption='synthea_clinical_episodes' name='federated.synthea_clinical_episodes' />
           </datasources>
           <datasource-dependencies datasource='federated.synthea_clinical_episodes'>
+            <column caption='Payer Name' datatype='string' name='[payer_name]' role='dimension' type='nominal' />
+            <column caption='Condition Code' datatype='string' name='[condition_code]' role='dimension' type='nominal' />
+            <column caption='Patient ID' datatype='string' name='[patient_id]' role='dimension' type='nominal' />
+            <column caption='Uncontrolled HbA1c Flag' datatype='integer' name='[uncontrolled_hba1c_flag]' role='measure' type='quantitative' />
+            <column caption='Patient-Deduplicated Uncontrolled HbA1c Rate (Nested LOD)' datatype='real' name='[Calculation_Nested_LOD_HbA1c]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='{ FIXED [payer_name], [condition_code] : AVG({ INCLUDE [patient_id] : MAX([uncontrolled_hba1c_flag]) }) }' />
+            </column>
             <column-instance column='[payer_name]' derivation='None' name='[none:payer_name:nk]' pivot='key' type='nominal' />
-            <column-instance column='[condition_name]' derivation='None' name='[none:condition_name:nk]' pivot='key' type='nominal' />
             <column-instance column='[Calculation_Nested_LOD_HbA1c]' derivation='User' name='[usr:Calculation_Nested_LOD_HbA1c:qk]' pivot='key' type='quantitative' />
-            <column-instance column='[Calculation_Naive_HbA1c]' derivation='User' name='[usr:Calculation_Naive_HbA1c:qk]' pivot='key' type='quantitative' />
-            <column-instance column='[Calculation_HbA1c_Distortion_pp]' derivation='User' name='[usr:Calculation_HbA1c_Distortion_pp:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
           <aggregation value='true' />
         </view>
-        <style />
+        <style>
+          <style-rule element='mark'>
+            <format attr='mark-labels-show' value='true' />
+          </style-rule>
+        </style>
         <panes>
           <pane selection-relaxation-option='selection-relaxation-allow'>
             <view>
               <breakdown value='auto' />
             </view>
-            <mark class='Automatic' />
+            <mark class='Bar' />
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-color' value='#0f766e' />
+              </style-rule>
+            </style>
           </pane>
         </panes>
-        <rows>([federated.synthea_clinical_episodes].[none:payer_name:nk] / [federated.synthea_clinical_episodes].[none:condition_name:nk])</rows>
+        <rows>[federated.synthea_clinical_episodes].[none:payer_name:nk]</rows>
         <cols>[federated.synthea_clinical_episodes].[usr:Calculation_Nested_LOD_HbA1c:qk]</cols>
       </table>
       <simple-id uuid='{A1B2C3D4-0001-4000-8000-000000000001}' />
@@ -165,19 +178,35 @@
             <datasource caption='synthea_clinical_episodes' name='federated.synthea_clinical_episodes' />
           </datasources>
           <datasource-dependencies datasource='federated.synthea_clinical_episodes'>
+            <column caption='Payer Name' datatype='string' name='[payer_name]' role='dimension' type='nominal' />
+            <column caption='Condition Code' datatype='string' name='[condition_code]' role='dimension' type='nominal' />
+            <column caption='Condition Name' datatype='string' name='[condition_name]' role='dimension' type='nominal' />
+            <column caption='Patient ID' datatype='string' name='[patient_id]' role='dimension' type='nominal' />
+            <column caption='Uncontrolled BP Flag' datatype='integer' name='[uncontrolled_bp_flag]' role='measure' type='quantitative' />
+            <column caption='Patient-Deduplicated Uncontrolled BP Rate (Nested LOD)' datatype='real' name='[Calculation_Nested_LOD_BP]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='{ FIXED [payer_name], [condition_code] : AVG({ INCLUDE [patient_id] : MAX([uncontrolled_bp_flag]) }) }' />
+            </column>
             <column-instance column='[condition_name]' derivation='None' name='[none:condition_name:nk]' pivot='key' type='nominal' />
-            <column-instance column='[Calculation_Nested_LOD_HbA1c]' derivation='User' name='[usr:Calculation_Nested_LOD_HbA1c:qk]' pivot='key' type='quantitative' />
             <column-instance column='[Calculation_Nested_LOD_BP]' derivation='User' name='[usr:Calculation_Nested_LOD_BP:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
           <aggregation value='true' />
         </view>
-        <style />
+        <style>
+          <style-rule element='mark'>
+            <format attr='mark-labels-show' value='true' />
+          </style-rule>
+        </style>
         <panes>
           <pane>
             <view>
               <breakdown value='auto' />
             </view>
-            <mark class='Square' />
+            <mark class='Bar' />
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-color' value='#d97706' />
+              </style-rule>
+            </style>
           </pane>
         </panes>
         <rows>[federated.synthea_clinical_episodes].[none:condition_name:nk]</rows>
@@ -192,6 +221,8 @@
             <datasource caption='synthea_clinical_episodes' name='federated.synthea_clinical_episodes' />
           </datasources>
           <datasource-dependencies datasource='federated.synthea_clinical_episodes'>
+            <column caption='Patient Risk Decile' datatype='integer' name='[patient_risk_decile]' role='dimension' type='ordinal' />
+            <column caption='ER Visit Flag' datatype='integer' name='[er_visit_flag]' role='measure' type='quantitative' />
             <column-instance column='[patient_risk_decile]' derivation='None' name='[none:patient_risk_decile:ok]' pivot='key' type='ordinal' />
             <column-instance column='[er_visit_flag]' derivation='Sum' name='[sum:er_visit_flag:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
@@ -204,6 +235,11 @@
               <breakdown value='auto' />
             </view>
             <mark class='Bar' />
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-color' value='#dc2626' />
+              </style-rule>
+            </style>
           </pane>
         </panes>
         <rows>[federated.synthea_clinical_episodes].[sum:er_visit_flag:qk]</rows>
@@ -218,24 +254,55 @@
             <datasource caption='Parameters' name='Parameters' />
             <datasource caption='synthea_clinical_episodes' name='federated.synthea_clinical_episodes' />
           </datasources>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Outreach Calls / Nurse / Day' datatype='integer' name='[p_Outreach_Calls_Per_Nurse_Day]' param-domain-type='range' role='measure' type='quantitative' value='18'>
+              <calculation class='tableau' formula='18' />
+              <range granularity='2' max='36' min='8' />
+            </column>
+            <column caption='Target High-Risk Decile Cutoff' datatype='integer' name='[p_Target_High_Risk_Decile]' param-domain-type='list' role='measure' type='quantitative' value='9'>
+              <calculation class='tableau' formula='9' />
+            </column>
+            <column caption='Care Coordinator RN FTE' datatype='integer' name='[p_Care_Coordinator_FTE]' param-domain-type='range' role='measure' type='quantitative' value='4'>
+              <calculation class='tableau' formula='4' />
+              <range granularity='1' max='12' min='2' />
+            </column>
+            <column caption='ER Reduction Effectiveness' datatype='real' name='[p_ER_Reduction_Lift]' param-domain-type='range' role='measure' type='quantitative' value='0.28'>
+              <calculation class='tableau' formula='0.28' />
+              <range granularity='0.01' max='0.40' min='0.15' />
+            </column>
+          </datasource-dependencies>
           <datasource-dependencies datasource='federated.synthea_clinical_episodes'>
-            <column-instance column='[patient_id]' derivation='None' name='[none:patient_id:nk]' pivot='key' type='nominal' />
-            <column-instance column='[Calculation_Projected_ER_Avoided]' derivation='User' name='[usr:Calculation_Projected_ER_Avoided:qk]' pivot='key' type='quantitative' />
-            <column-instance column='[Calculation_Projected_Payer_Savings]' derivation='User' name='[usr:Calculation_Projected_Payer_Savings:qk]' pivot='key' type='quantitative' />
+            <column caption='Payer Name' datatype='string' name='[payer_name]' role='dimension' type='nominal' />
+            <column caption='ER Visit Flag' datatype='integer' name='[er_visit_flag]' role='measure' type='quantitative' />
+            <column caption='Patient Risk Decile' datatype='integer' name='[patient_risk_decile]' role='dimension' type='ordinal' />
+            <column caption='Projected Preventable ER Visits Avoided' datatype='real' name='[Calculation_Projected_ER_Avoided]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='IF [patient_risk_decile] &gt;= [Parameters].[p_Target_High_Risk_Decile] THEN [er_visit_flag] * [Parameters].[p_ER_Reduction_Lift] * MIN(1.0, ([Parameters].[p_Outreach_Calls_Per_Nurse_Day] * [Parameters].[p_Care_Coordinator_FTE] * 250.0) / 13000.0) ELSE 0 END' />
+            </column>
+            <column-instance column='[payer_name]' derivation='None' name='[none:payer_name:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Calculation_Projected_ER_Avoided]' derivation='Sum' name='[sum:Calculation_Projected_ER_Avoided:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
           <aggregation value='true' />
         </view>
-        <style />
+        <style>
+          <style-rule element='mark'>
+            <format attr='mark-labels-show' value='true' />
+          </style-rule>
+        </style>
         <panes>
           <pane>
             <view>
               <breakdown value='auto' />
             </view>
-            <mark class='Text' />
+            <mark class='Bar' />
+            <style>
+              <style-rule element='mark'>
+                <format attr='mark-color' value='#2563eb' />
+              </style-rule>
+            </style>
           </pane>
         </panes>
-        <rows>[federated.synthea_clinical_episodes].[usr:Calculation_Projected_ER_Avoided:qk]</rows>
-        <cols>[federated.synthea_clinical_episodes].[usr:Calculation_Projected_Payer_Savings:qk]</cols>
+        <rows>[federated.synthea_clinical_episodes].[none:payer_name:nk]</rows>
+        <cols>[federated.synthea_clinical_episodes].[sum:Calculation_Projected_ER_Avoided:qk]</cols>
       </table>
       <simple-id uuid='{A1B2C3D4-0004-4000-8000-000000000004}' />
     </worksheet>
@@ -250,13 +317,25 @@
       </datasources>
       <zones>
         <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
-          <zone h='50000' id='2' name='Nested LOD vs Naive Benchmark' w='50000' x='0' y='0' />
-          <zone h='50000' id='3' name='Chronic Pathway Care-Gap Matrix' w='50000' x='50000' y='0' />
-          <zone h='50000' id='4' name='Risk Decile ER Concentration' w='50000' x='0' y='50000' />
-          <zone h='50000' id='5' name='Care-Coordinator Capacity Simulator' w='50000' x='50000' y='50000' />
+          <zone h='98000' id='10' param='horz' type-v2='layout-flow' w='98000' x='1000' y='1000'>
+            <zone fixed-size='220' h='98000' id='11' is-fixed='true' param='vert' type-v2='layout-flow' w='16000' x='1000' y='1000'>
+              <zone h='18000' id='6' mode='slider' param='[Parameters].[p_Outreach_Calls_Per_Nurse_Day]' type-v2='paramctrl' w='16000' x='1000' y='1000' />
+              <zone h='18000' id='7' mode='compact' param='[Parameters].[p_Target_High_Risk_Decile]' type-v2='paramctrl' w='16000' x='1000' y='19000' />
+              <zone h='18000' id='8' mode='slider' param='[Parameters].[p_Care_Coordinator_FTE]' type-v2='paramctrl' w='16000' x='1000' y='37000' />
+              <zone h='18000' id='9' mode='slider' param='[Parameters].[p_ER_Reduction_Lift]' type-v2='paramctrl' w='16000' x='1000' y='55000' />
+            </zone>
+            <zone h='98000' id='12' param='vert' type-v2='layout-flow' w='82000' x='17000' y='1000'>
+              <zone h='49000' id='13' param='horz' type-v2='layout-flow' w='82000' x='17000' y='1000'>
+                <zone h='49000' id='2' name='Nested LOD vs Naive Benchmark' w='41000' x='17000' y='1000' />
+                <zone h='49000' id='3' name='Chronic Pathway Care-Gap Matrix' w='41000' x='58000' y='1000' />
+              </zone>
+              <zone h='49000' id='14' param='horz' type-v2='layout-flow' w='82000' x='17000' y='50000'>
+                <zone h='49000' id='4' name='Risk Decile ER Concentration' w='41000' x='17000' y='50000' />
+                <zone h='49000' id='5' name='Care-Coordinator Capacity Simulator' w='41000' x='58000' y='50000' />
+              </zone>
+            </zone>
+          </zone>
         </zone>
-        <zone h='8000' id='6' mode='slider' param='[Parameters].[p_Outreach_Calls_Per_Nurse_Day]' type-v2='paramctrl' w='20000' x='78000' y='52000' />
-        <zone h='8000' id='7' mode='compact' param='[Parameters].[p_Target_High_Risk_Decile]' type-v2='paramctrl' w='20000' x='78000' y='62000' />
       </zones>
       <devicelayouts>
         <devicelayout auto-generated='true' name='Phone' />
