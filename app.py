@@ -10,6 +10,8 @@ import streamlit as st
 
 from ehrmart.analytics import simulate_care_coordinator_capacity
 from ehrmart.pipeline import run_pipeline
+from ehrmart.report import render_clinical_audit_html
+from ehrmart.synthea_loader import run_synthea_bundle_pipeline
 
 ROOT = Path(__file__).resolve().parent
 SNAPSHOT_PATH = ROOT / "assets" / "readout_snapshot.json"
@@ -36,12 +38,88 @@ def load_cockpit_assets():
     return snapshot, patient_df, lod_df
 
 
-snapshot, patient_df, lod_df = load_cockpit_assets()
+with st.sidebar:
+    st.header("Data Source & Audit Export")
+    data_mode = st.radio(
+        "Cohort Source",
+        options=["Verified 60K Cohort (seed=42)", "Upload MITRE Synthea CSV Bundle"],
+        index=0,
+    )
+    uploaded_tables = {}
+    loinc_summary = None
+    quarantine_df = pd.DataFrame()
+    use_uploaded_bundle = False
+
+    if data_mode == "Upload MITRE Synthea CSV Bundle":
+        st.caption(
+            "Upload the 4 core MITRE Synthea exports "
+            "(plus optional payers/medications/procedures/immunizations)."
+        )
+        f_patients = st.file_uploader("patients.csv (required)", type=["csv"], key="up_patients")
+        f_encounters = st.file_uploader("encounters.csv (required)", type=["csv"], key="up_encounters")
+        f_observations = st.file_uploader("observations.csv (required)", type=["csv"], key="up_observations")
+        f_conditions = st.file_uploader("conditions.csv (required)", type=["csv"], key="up_conditions")
+        with st.expander("Optional Synthea CSVs"):
+            f_payers = st.file_uploader("payers.csv", type=["csv"], key="up_payers")
+            f_medications = st.file_uploader("medications.csv", type=["csv"], key="up_medications")
+            f_procedures = st.file_uploader("procedures.csv", type=["csv"], key="up_procedures")
+            f_immunizations = st.file_uploader("immunizations.csv", type=["csv"], key="up_immunizations")
+
+        if f_patients and f_encounters and f_observations and f_conditions:
+            uploaded_tables = {
+                "patients": f_patients,
+                "encounters": f_encounters,
+                "observations": f_observations,
+                "conditions": f_conditions,
+                "payers": f_payers,
+                "medications": f_medications,
+                "procedures": f_procedures,
+                "immunizations": f_immunizations,
+            }
+            use_uploaded_bundle = True
+        else:
+            st.info("Upload all 4 required CSVs to activate real-data MITRE Synthea mode.")
+
+if use_uploaded_bundle:
+    try:
+        bundle_res = run_synthea_bundle_pipeline(uploaded_tables, sql_path=ROOT / "sql" / "prep_synthea_episodes.sql")
+        snapshot = bundle_res["snapshot"]
+        patient_df = bundle_res["patient_df"]
+        lod_df = bundle_res["lod_df"]
+        quarantine_df = bundle_res["quarantine_df"]
+        loinc_summary = bundle_res["loinc_summary"]
+        st.sidebar.success(
+            f"Loaded {snapshot['cohort_summary']['total_encounters']:,} encounters "
+            f"({loinc_summary['mapped_loinc_observations']:,} LOINC readings mapped)"
+        )
+    except Exception as exc:  # noqa: BLE001
+        st.sidebar.error(f"Synthea bundle error: {exc}")
+        snapshot, patient_df, lod_df = load_cockpit_assets()
+else:
+    snapshot, patient_df, lod_df = load_cockpit_assets()
+
+audit_html_bytes = render_clinical_audit_html(
+    snapshot=snapshot,
+    quarantine_df=quarantine_df if not quarantine_df.empty else None,
+    loinc_summary=loinc_summary,
+).encode("utf-8")
+
+with st.sidebar:
+    st.divider()
+    st.subheader("Printable Clinical Audit")
+    st.download_button(
+        label="Download Clinical Audit HTML Report",
+        data=audit_html_bytes,
+        file_name="synthea_clinical_audit_report.html",
+        mime="text/html",
+        use_container_width=True,
+    )
+
 cs = snapshot["cohort_summary"]
 
 st.title("Longitudinal Patient Care-Gap & Chronic Disease Pathway Cockpit")
 st.caption(
-    "MITRE Synthea Relational EHR Model | DuckDB Episode Mart | "
+    f"Source: `{snapshot['source_mode']}` | MITRE Synthea Relational EHR Model | DuckDB Episode Mart | "
     "Nested Tableau Public LOD Benchmarks & Care-Coordinator Capacity Simulator"
 )
 
@@ -50,17 +128,17 @@ kpi1.metric("Chronic Patients", f"{cs['unique_patients']:,}")
 kpi2.metric("Longitudinal Encounters", f"{cs['total_encounters']:,}")
 kpi3.metric(
     "Nested LOD HbA1c >=9%",
-    f"{cs['patient_nested_uncontrolled_hba1c_pct']:.1f}%",
+    f"{cs['patient_nested_uncontrolled_hba1c_pct']:.2f}%",
     delta=(
-        f"Naive: {cs['naive_encounter_uncontrolled_hba1c_pct']:.1f}% "
-        f"(+{cs['overall_hba1c_naive_distortion_pp']:.1f} pp)"
+        f"Naive: {cs['naive_encounter_uncontrolled_hba1c_pct']:.2f}% "
+        f"(+{cs['overall_hba1c_naive_distortion_pp']:.2f} pp)"
     ),
     delta_color="inverse",
 )
 kpi4.metric(
     "Nested LOD BP >=140/90",
-    f"{cs['patient_nested_uncontrolled_bp_pct']:.1f}%",
-    delta=f"Naive: {cs['naive_encounter_uncontrolled_bp_pct']:.1f}% (+{cs['overall_bp_naive_distortion_pp']:.1f} pp)",
+    f"{cs['patient_nested_uncontrolled_bp_pct']:.2f}%",
+    delta=f"Naive: {cs['naive_encounter_uncontrolled_bp_pct']:.2f}% (+{cs['overall_bp_naive_distortion_pp']:.2f} pp)",
     delta_color="inverse",
 )
 kpi5.metric(
@@ -168,7 +246,7 @@ with tab5:
     c3.metric("Quarantined Errors", f"{audit['quarantined_records']:,}")
     c4.metric(
         f"Max PSI ({psi_mon['recent_quarter']} vs Q1-Q3)",
-        f"{psi_mon['max_psi']:.4f}",
+        f"{psi_mon['max_psi']:.6f}",
         delta=psi_mon["overall_status"],
         delta_color="normal" if psi_mon["overall_status"] == "Stable" else "inverse",
     )
@@ -176,22 +254,26 @@ with tab5:
     p1, p2, p3 = st.columns(3)
     p1.metric(
         "Uncontrolled HbA1c PSI",
-        f"{dims['uncontrolled_hba1c']['psi']:.4f}",
+        f"{dims['uncontrolled_hba1c']['psi']:.6f}",
         delta=f"{dims['uncontrolled_hba1c']['delta_pp']:+.2f} pp ({dims['uncontrolled_hba1c']['status']})",
     )
     p2.metric(
         "Uncontrolled BP PSI",
-        f"{dims['uncontrolled_bp']['psi']:.4f}",
+        f"{dims['uncontrolled_bp']['psi']:.6f}",
         delta=f"{dims['uncontrolled_bp']['delta_pp']:+.2f} pp ({dims['uncontrolled_bp']['status']})",
     )
     p3.metric(
         "Payer Mix PSI",
-        f"{dims['payer_mix']['psi']:.4f}",
+        f"{dims['payer_mix']['psi']:.6f}",
         delta=f"{dims['payer_mix']['categories_count']} payers ({dims['payer_mix']['status']})",
     )
 
+    if not quarantine_df.empty:
+        st.warning(f"{len(quarantine_df)} records quarantined by `EncounterRecord` Pydantic contract.")
+        st.dataframe(quarantine_df, use_container_width=True, hide_index=True)
+
     chart_05 = ROOT / "images" / "05_loinc_contract_and_psi_drift.png"
-    if chart_05.exists():
+    if chart_05.exists() and not use_uploaded_bundle:
         st.image(str(chart_05), use_container_width=True)
 
     col_bounds, col_traj = st.columns(2)

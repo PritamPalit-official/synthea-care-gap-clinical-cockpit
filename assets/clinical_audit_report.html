@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Synthea Care-Gap &amp; LOINC Data Contract Clinical Audit Report</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --teal: #0f766e;
+    --border: #cbd5e1;
+    --accent: #e0f2fe;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 28px;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.48;
+  }
+  .container { max-width: 1120px; margin: 0 auto; }
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #0f766e 100%);
+    color: #fff;
+    padding: 24px 28px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+  }
+  header h1 { margin: 0 0 6px; font-size: 1.55rem; }
+  header p { margin: 0; opacity: 0.9; font-size: 0.92rem; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .kpi .label { font-size: 0.78rem; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .kpi .value { font-size: 1.45rem; font-weight: 700; color: var(--ink); margin: 4px 0; }
+  .kpi .sub { font-size: 0.8rem; color: var(--teal); font-weight: 600; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+  h2 { margin: 0 0 12px; font-size: 1.15rem; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }
+  h3 { margin: 12px 0 8px; font-size: 1rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 8px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
+  th { background: #f1f5f9; font-weight: 700; color: #1e293b; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .highlight-row { background: #fef2f2; font-weight: 600; }
+  .badge-warn { color: #b91c1c; font-weight: 700; }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #dcfce7;
+    color: #166534;
+  }
+  .ok-note { color: #166534; font-weight: 600; }
+  code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
+  .formula {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.86rem;
+    overflow-x: auto;
+  }
+  .print-btn {
+    float: right;
+    background: #ffffff;
+    color: #0f172a;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  footer { text-align: center; font-size: 0.82rem; color: var(--muted); margin-top: 24px; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .print-btn { display: none; }
+    .card, .kpi { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+    <h1>Synthea Care-Gap &amp; LOINC Data Contract Clinical Audit Report</h1>
+    <p>Source Mode: <strong>synthetic_synthea_seed42</strong> | Generated: 2026-12-15 02:29 UTC</p>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="label">Chronic Cohort</div>
+      <div class="value">6,500 patients</div>
+      <div class="sub">60,000 longitudinal encounters</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Nested LOD HbA1c &ge;9%</div>
+      <div class="value">29.06%</div>
+      <div class="sub">Naive: 47.62% (+18.56 pp bias)</div>
+    </div>
+    <div class="kpi">
+      <div class="label">LOINC Contract Audit</div>
+      <div class="value">100.00%</div>
+      <div class="sub">60,000 valid / 0 quarantined</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Care-Gap QoQ Max PSI</div>
+      <div class="value">0.000649</div>
+      <div class="sub">Status: Stable (&lt; 0.10 threshold)</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Outreach Simulator ROI</div>
+      <div class="value">$4.76M saved</div>
+      <div class="sub">1,705.8 preventable ER visits avoided</div>
+    </div>
+  </section>
+
+  
+
+  <section class="card">
+    <h2>1. Tableau Nested LOD Deduplication Benchmark</h2>
+    <div class="formula">{FIXED [Payer_Name], [Condition_Code] : AVG({INCLUDE [Patient_ID] : MAX([Uncontrolled_HbA1c_Flag])})}</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Payer</th><th class="num">Patients</th><th class="num">Encounters</th>
+          <th class="num">Avg Visits</th><th class="num">Nested LOD HbA1c</th>
+          <th class="num">Naive HbA1c</th><th class="num">Distortion</th>
+          <th class="num">Nested BP &ge;140/90</th><th class="num">ER Rate</th>
+        </tr>
+      </thead>
+      <tbody><tr><td>Self-Pay</td><td class='num'>565</td><td class='num'>8,055</td><td class='num'>14.26</td><td class='num'><strong>43.54%</strong></td><td class='num'>65.11%</td><td class='num badge-warn'>+21.57 pp</td><td class='num'>58.23%</td><td class='num'>18.78%</td></tr>
+<tr><td>Medicaid</td><td class='num'>1,309</td><td class='num'>15,940</td><td class='num'>12.18</td><td class='num'><strong>41.86%</strong></td><td class='num'>62.90%</td><td class='num badge-warn'>+21.04 pp</td><td class='num'>48.97%</td><td class='num'>17.06%</td></tr>
+<tr><td>Medicare</td><td class='num'>1,877</td><td class='num'>16,341</td><td class='num'>8.71</td><td class='num'><strong>28.77%</strong></td><td class='num'>43.87%</td><td class='num badge-warn'>+15.10 pp</td><td class='num'>41.77%</td><td class='num'>14.49%</td></tr>
+<tr><td>Aetna</td><td class='num'>705</td><td class='num'>5,194</td><td class='num'>7.37</td><td class='num'><strong>22.13%</strong></td><td class='num'>34.14%</td><td class='num badge-warn'>+12.01 pp</td><td class='num'>35.32%</td><td class='num'>13.63%</td></tr>
+<tr><td>UnitedHealthcare</td><td class='num'>875</td><td class='num'>6,377</td><td class='num'>7.29</td><td class='num'><strong>20.91%</strong></td><td class='num'>32.85%</td><td class='num badge-warn'>+11.94 pp</td><td class='num'>31.09%</td><td class='num'>13.02%</td></tr>
+<tr><td>BlueCross</td><td class='num'>1,169</td><td class='num'>8,093</td><td class='num'>6.92</td><td class='num'><strong>18.48%</strong></td><td class='num'>27.97%</td><td class='num badge-warn'>+9.49 pp</td><td class='num'>29.26%</td><td class='num'>11.95%</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>2. LOINC EncounterRecord Data Contracts &amp; Care-Gap PSI Drift</h2>
+    <p><strong>Audited:</strong> 60,000 |
+       <strong>Valid:</strong> 60,000 |
+       <strong>Quarantined:</strong> 0 |
+       <strong>PSI Window:</strong> 2025Q4 vs 2025Q1/2025Q2/2025Q3</p>
+    <p class='ok-note'>Zero LOINC or encounter contract violations detected.</p>
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Quarter</th><th>Role</th><th class="num">Encounters</th>
+          <th class="num">HbA1c &ge;9%</th><th class="num">BP &ge;140/90</th>
+          <th class="num">PSI HbA1c</th><th class="num">PSI BP</th>
+          <th class="num">PSI Payer</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody><tr><td>2024Q1</td><td>Prior Historical</td><td class='num'>7,601</td><td class='num'>47.74%</td><td class='num'>55.49%</td><td class='num'>0.000015</td><td class='num'>0.000012</td><td class='num'>0.000873</td><td><span class='pill'>Stable</span></td></tr>
+<tr><td>2024Q2</td><td>Prior Historical</td><td class='num'>7,673</td><td class='num'>48.16%</td><td class='num'>53.19%</td><td class='num'>0.000146</td><td class='num'>0.001839</td><td class='num'>0.001959</td><td><span class='pill'>Stable</span></td></tr>
+<tr><td>2024Q3</td><td>Prior Historical</td><td class='num'>7,468</td><td class='num'>47.63%</td><td class='num'>55.21%</td><td class='num'>0.000002</td><td class='num'>0.000005</td><td class='num'>0.000643</td><td><span class='pill'>Stable</span></td></tr>
+<tr><td>2024Q4</td><td>Prior Historical</td><td class='num'>7,498</td><td class='num'>47.85%</td><td class='num'>53.88%</td><td class='num'>0.000036</td><td class='num'>0.000839</td><td class='num'>0.001378</td><td><span class='pill'>Stable</span></td></tr>
+<tr><td>2025Q1</td><td>Baseline Q1-Q3</td><td class='num'>7,365</td><td class='num'>47.49%</td><td class='num'>55.45%</td><td class='num'>0.000001</td><td class='num'>0.000007</td><td class='num'>0.000190</td><td><span class='pill'>Stable</span></td></tr>
+<tr><td>2025Q2</td><td>Baseline Q1-Q3</td><td class='num'>7,477</td><td class='num'>46.90%</td><td class='num'>54.63%</td><td class='num'>0.000168</td><td class='num'>0.000192</td><td class='num'>0.000783</td><td><span class='pill'>Stable</span></td></tr>
+<tr><td>2025Q3</td><td>Baseline Q1-Q3</td><td class='num'>7,458</td><td class='num'>48.26%</td><td class='num'>55.89%</td><td class='num'>0.000199</td><td class='num'>0.000129</td><td class='num'>0.000635</td><td><span class='pill'>Stable</span></td></tr>
+<tr><td>2025Q4</td><td>Recent Q4</td><td class='num'>7,460</td><td class='num'>46.92%</td><td class='num'>56.02%</td><td class='num'>0.000162</td><td class='num'>0.000196</td><td class='num'>0.000649</td><td><span class='pill'>Stable</span></td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>3. Patient Risk Decile Stratification (Deciles 9&ndash;10 Outreach Target)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th class="num">Decile</th><th class="num">Patients</th><th class="num">Avg Risk Score</th>
+          <th class="num">HbA1c &ge;9%</th><th class="num">BP &ge;140/90</th>
+          <th class="num">Avg ER Visits</th><th class="num">Total ER Visits</th>
+          <th class="num">ER Claim Spend</th>
+        </tr>
+      </thead>
+      <tbody><tr class=''><td class='num'>Decile 1</td><td class='num'>650</td><td class='num'>1.73</td><td class='num'>0.00%</td><td class='num'>0.00%</td><td class='num'>0.00</td><td class='num'>0</td><td class='num'>$0.00</td></tr>
+<tr class=''><td class='num'>Decile 2</td><td class='num'>650</td><td class='num'>2.17</td><td class='num'>0.00%</td><td class='num'>0.00%</td><td class='num'>0.00</td><td class='num'>0</td><td class='num'>$0.00</td></tr>
+<tr class=''><td class='num'>Decile 3</td><td class='num'>650</td><td class='num'>2.83</td><td class='num'>0.00%</td><td class='num'>0.00%</td><td class='num'>0.14</td><td class='num'>88</td><td class='num'>$247,958.50</td></tr>
+<tr class=''><td class='num'>Decile 4</td><td class='num'>650</td><td class='num'>3.78</td><td class='num'>0.31%</td><td class='num'>17.08%</td><td class='num'>0.43</td><td class='num'>277</td><td class='num'>$767,116.70</td></tr>
+<tr class=''><td class='num'>Decile 5</td><td class='num'>650</td><td class='num'>5.02</td><td class='num'>14.31%</td><td class='num'>49.69%</td><td class='num'>0.42</td><td class='num'>273</td><td class='num'>$763,215.35</td></tr>
+<tr class=''><td class='num'>Decile 6</td><td class='num'>650</td><td class='num'>6.39</td><td class='num'>27.85%</td><td class='num'>61.54%</td><td class='num'>0.73</td><td class='num'>473</td><td class='num'>$1,309,729.91</td></tr>
+<tr class=''><td class='num'>Decile 7</td><td class='num'>650</td><td class='num'>7.75</td><td class='num'>34.00%</td><td class='num'>65.38%</td><td class='num'>1.12</td><td class='num'>725</td><td class='num'>$2,025,339.66</td></tr>
+<tr class=''><td class='num'>Decile 8</td><td class='num'>650</td><td class='num'>9.37</td><td class='num'>47.69%</td><td class='num'>58.15%</td><td class='num'>1.81</td><td class='num'>1,176</td><td class='num'>$3,269,228.82</td></tr>
+<tr class='highlight-row'><td class='num'>Decile 9</td><td class='num'>650</td><td class='num'>12.03</td><td class='num'>69.69%</td><td class='num'>58.92%</td><td class='num'>2.98</td><td class='num'>1,935</td><td class='num'>$5,397,279.10</td></tr>
+<tr class='highlight-row'><td class='num'>Decile 10</td><td class='num'>650</td><td class='num'>19.54</td><td class='num'>96.77%</td><td class='num'>91.85%</td><td class='num'>6.40</td><td class='num'>4,157</td><td class='num'>$11,601,493.64</td></tr></tbody>
+    </table>
+  </section>
+
+  <footer>
+    Synthea Longitudinal Care-Gap &amp; Chronic Disease Pathway Cockpit &bull; DuckDB Warehouse + Pydantic v2 LOINC Contracts + Tableau Nested LOD
+  </footer>
+</div>
+</body>
+</html>

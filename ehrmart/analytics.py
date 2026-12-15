@@ -9,7 +9,7 @@ from typing import Any, Dict
 import duckdb
 import pandas as pd
 
-from ehrmart.generator import load_or_generate_synthea
+from ehrmart.generator import load_or_generate_synthea, register_synthea_tables
 
 
 def build_warehouse(
@@ -34,9 +34,7 @@ def build_warehouse(
 
     con = duckdb.connect(str(db_path))
     try:
-        for name, df in tables.items():
-            con.register(f"df_{name}", df)
-            con.execute(f"CREATE OR REPLACE TABLE raw_{name} AS SELECT * FROM df_{name}")
+        register_synthea_tables(con, tables)
 
         sql_script = sql_path.read_text(encoding="utf-8")
         con.execute(sql_script)

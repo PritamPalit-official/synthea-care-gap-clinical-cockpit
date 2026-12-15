@@ -1,0 +1,44 @@
+{
+  "benchmark_version": "1.0",
+  "scales": [
+    {
+      "n_patients": 1083,
+      "n_encounters": 10000,
+      "generate_sec": 3.756,
+      "duckdb_sql_sec": 1.523,
+      "contract_audit_sec": 0.952,
+      "psi_monitor_sec": 0.205,
+      "total_sec": 6.436,
+      "encounters_per_sec": 1553.9,
+      "peak_memory_mb": 44.56,
+      "contract_pass_rate_pct": 100.0,
+      "max_psi": 0.00487
+    },
+    {
+      "n_patients": 6500,
+      "n_encounters": 60000,
+      "generate_sec": 20.311,
+      "duckdb_sql_sec": 2.961,
+      "contract_audit_sec": 4.61,
+      "psi_monitor_sec": 0.411,
+      "total_sec": 28.294,
+      "encounters_per_sec": 2120.6,
+      "peak_memory_mb": 266.08,
+      "contract_pass_rate_pct": 100.0,
+      "max_psi": 0.000649
+    },
+    {
+      "n_patients": 16250,
+      "n_encounters": 150000,
+      "generate_sec": 53.794,
+      "duckdb_sql_sec": 6.657,
+      "contract_audit_sec": 14.518,
+      "psi_monitor_sec": 1.004,
+      "total_sec": 75.973,
+      "encounters_per_sec": 1974.4,
+      "peak_memory_mb": 665.05,
+      "contract_pass_rate_pct": 100.0,
+      "max_psi": 0.000253
+    }
+  ]
+}

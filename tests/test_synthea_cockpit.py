@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
+import io
 import json
+import logging
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from api import app as fastapi_app
 from ehrmart.analytics import (
     build_warehouse,
     compute_nested_lod_benchmarks,
     simulate_care_coordinator_capacity,
 )
+from ehrmart.benchmark import run_scale_benchmark
 from ehrmart.contracts import (
     EncounterRecord,
     audit_encounter_contracts,
@@ -21,7 +27,15 @@ from ehrmart.contracts import (
     compute_care_gap_psi_monitor,
     compute_psi,
 )
+from ehrmart.demo_gif import build_demo_gif
 from ehrmart.pipeline import run_pipeline
+from ehrmart.portal import build_clinical_portal
+from ehrmart.report import render_clinical_audit_html, save_clinical_audit_html
+from ehrmart.synthea_loader import (
+    load_synthea_bundle,
+    map_loinc_observations,
+    run_synthea_bundle_pipeline,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -265,3 +279,189 @@ def test_end_to_end_pipeline_and_chart_generation(tmp_path, monkeypatch):
     for export_path in result["exports"]:
         assert Path(export_path).exists()
     assert (tmp_path / "assets" / "readout_snapshot.json").exists()
+    assert (tmp_path / "assets" / "clinical_audit_report.html").exists()
+
+
+def test_real_mitre_synthea_bundle_loader_and_quarantine(tmp_path):
+    # Minimal 4-table MITRE Synthea export with standard UPPERCASE column names
+    patients_csv = (
+        "Id,BIRTHDATE,GENDER,RACE,ETHNICITY,CITY\n"
+        "PAT-REAL-1,1965-04-12,F,white,nonhispanic,Boston\n"
+        "PAT-REAL-2,1972-09-23,M,black,nonhispanic,Cambridge\n"
+    )
+    encounters_csv = (
+        "Id,START,STOP,PATIENT,PAYER,ENCOUNTERCLASS,TOTAL_CLAIM_COST,REASONCODE,REASONDESCRIPTION\n"
+        "ENC-REAL-1,2025-01-15T10:00:00Z,2025-01-15T11:00:00Z,"
+        "PAT-REAL-1,PAY-MED,ambulatory,250.0,44054006,Type 2 Diabetes Mellitus\n"
+        "ENC-REAL-2,2025-04-20T09:00:00Z,2025-04-20T12:00:00Z,"
+        "PAT-REAL-1,PAY-MED,emergency,2400.0,44054006,Type 2 Diabetes Mellitus\n"
+        "ENC-REAL-3,2025-10-10T14:00:00Z,2025-10-10T15:00:00Z,"
+        "PAT-REAL-2,PAY-COM,ambulatory,190.0,59621000,Essential Hypertension\n"
+        "ENC-REAL-BAD,2025-10-12T14:00:00Z,2025-10-12T15:00:00Z,"
+        "PAT-REAL-2,PAY-COM,ambulatory,180.0,59621000,Essential Hypertension\n"
+    )
+    observations_csv = (
+        "DATE,PATIENT,ENCOUNTER,CATEGORY,CODE,DESCRIPTION,VALUE,UNITS,TYPE\n"
+        "2025-01-15,PAT-REAL-1,ENC-REAL-1,laboratory,4548-4,Hemoglobin A1c,9.6,%,numeric\n"
+        "2025-01-15,PAT-REAL-1,ENC-REAL-1,vital-signs,8480-6,Systolic BP,148,mm[Hg],numeric\n"
+        "2025-01-15,PAT-REAL-1,ENC-REAL-1,vital-signs,8462-4,Diastolic BP,92,mm[Hg],numeric\n"
+        "2025-04-20,PAT-REAL-1,ENC-REAL-2,laboratory,4548-4,Hemoglobin A1c,9.9,%,numeric\n"
+        "2025-04-20,PAT-REAL-1,ENC-REAL-2,vital-signs,8480-6,Systolic BP,152,mm[Hg],numeric\n"
+        "2025-04-20,PAT-REAL-1,ENC-REAL-2,vital-signs,8462-4,Diastolic BP,94,mm[Hg],numeric\n"
+        "2025-10-10,PAT-REAL-2,ENC-REAL-3,laboratory,4548-4,Hemoglobin A1c,6.4,%,numeric\n"
+        "2025-10-10,PAT-REAL-2,ENC-REAL-3,vital-signs,8480-6,Systolic BP,122,mm[Hg],numeric\n"
+        "2025-10-10,PAT-REAL-2,ENC-REAL-3,vital-signs,8462-4,Diastolic BP,78,mm[Hg],numeric\n"
+        "2025-10-12,PAT-REAL-2,ENC-REAL-BAD,laboratory,4548-4,Hemoglobin A1c,48.0,%,numeric\n"
+    )
+    conditions_csv = (
+        "START,STOP,PATIENT,ENCOUNTER,CODE,DESCRIPTION\n"
+        "2025-01-15,,PAT-REAL-1,ENC-REAL-1,44054006,Type 2 Diabetes Mellitus\n"
+        "2025-10-10,,PAT-REAL-2,ENC-REAL-3,59621000,Essential Hypertension\n"
+    )
+
+    bundle = {
+        "patients": io.BytesIO(patients_csv.encode("utf-8")),
+        "encounters": io.BytesIO(encounters_csv.encode("utf-8")),
+        "observations": io.BytesIO(observations_csv.encode("utf-8")),
+        "conditions": io.BytesIO(conditions_csv.encode("utf-8")),
+    }
+    res = run_synthea_bundle_pipeline(bundle, sql_path=ROOT / "sql" / "prep_synthea_episodes.sql")
+    assert res["loinc_summary"]["counts_by_loinc"]["4548-4"] == 4
+    assert res["loinc_summary"]["counts_by_loinc"]["8480-6"] == 3
+    assert res["loinc_summary"]["counts_by_loinc"]["8462-4"] == 3
+    assert res["contract_audit"]["total_audited"] == 4
+    assert res["contract_audit"]["valid_records"] == 3
+    assert res["contract_audit"]["quarantined_records"] == 1
+    assert len(res["quarantine_df"]) == 1
+
+    # Also test directory loading & missing table error
+    for name, txt in [
+        ("patients.csv", patients_csv),
+        ("encounters.csv", encounters_csv),
+        ("observations.csv", observations_csv),
+        ("conditions.csv", conditions_csv),
+    ]:
+        (tmp_path / name).write_text(txt, encoding="utf-8")
+    loaded = load_synthea_bundle(tmp_path)
+    assert len(loaded["patients"]) == 2
+    loinc_map = map_loinc_observations(loaded["observations"])
+    assert loinc_map["mapped_loinc_observations"] == 10
+
+    with pytest.raises(ValueError, match="Missing required MITRE Synthea table"):
+        load_synthea_bundle({"patients": io.BytesIO(patients_csv.encode("utf-8"))})
+
+
+def test_clinical_audit_html_report(tmp_path):
+    snapshot = json.loads((ROOT / "assets" / "readout_snapshot.json").read_text(encoding="utf-8"))
+    html_str = render_clinical_audit_html(snapshot)
+    assert "6,500 patients" in html_str
+    assert "60,000 longitudinal encounters" in html_str
+    assert "+18.56 pp" in html_str
+    assert "FIXED [Payer_Name], [Condition_Code]" in html_str
+    out_file = save_clinical_audit_html(snapshot, tmp_path / "audit.html")
+    assert out_file.exists()
+
+
+def test_tableau_xml_workbook_structure_and_lods():
+    twb_path = ROOT / "tableau" / "synthea_care_gap_cockpit.twb"
+    assert twb_path.exists()
+    tree = ET.parse(twb_path)
+    root = tree.getroot()
+    assert root.tag == "workbook"
+
+    # Verify CSV data source file reference
+    textscan_conns = root.findall(".//connection[@class='textscan']")
+    assert len(textscan_conns) == 1
+    assert textscan_conns[0].attrib["filename"] == "synthea_clinical_episodes.csv"
+    assert textscan_conns[0].attrib["directory"] == "data/export"
+
+    # Verify nested FIXED / INCLUDE LOD formulas
+    formulas = [c.attrib.get("formula", "") for c in root.findall(".//calculation")]
+    expected_hba1c_lod = (
+        "{ FIXED [payer_name], [condition_code] : "
+        "AVG({ INCLUDE [patient_id] : MAX([uncontrolled_hba1c_flag]) }) }"
+    )
+    expected_bp_lod = (
+        "{ FIXED [payer_name], [condition_code] : "
+        "AVG({ INCLUDE [patient_id] : MAX([uncontrolled_bp_flag]) }) }"
+    )
+    assert any(expected_hba1c_lod in f for f in formulas)
+    assert any(expected_bp_lod in f for f in formulas)
+
+    # Verify Nurse Capacity & Target Decile parameters exist
+    param_names = {c.attrib.get("name") for c in root.findall(".//datasource[@name='Parameters']/column")}
+    assert {
+        "[p_Outreach_Calls_Per_Nurse_Day]",
+        "[p_Target_High_Risk_Decile]",
+        "[p_Care_Coordinator_FTE]",
+        "[p_ER_Reduction_Lift]",
+    }.issubset(param_names)
+
+
+def test_fastapi_microservice_endpoints_and_json_logging(caplog):
+    client = TestClient(fastapi_app)
+    with caplog.at_level(logging.INFO, logger="ehrmart.api"):
+        r_health = client.get("/health")
+        assert r_health.status_code == 200
+        h_json = r_health.json()
+        assert h_json["status"] == "healthy"
+        assert h_json["unique_patients"] == 6500
+        assert h_json["total_encounters"] == 60000
+        assert "X-Request-ID" in r_health.headers
+
+        r_cohort = client.get("/cohort/care-gap", params={"payer_name": "Medicaid"})
+        assert r_cohort.status_code == 200
+        c_json = r_cohort.json()
+        assert c_json["matched_slices"] == 4
+        assert c_json["cohort_summary"]["overall_hba1c_naive_distortion_pp"] == 18.56
+
+        r_sim = client.post(
+            "/simulate/outreach-roi",
+            json={"outreach_calls_per_nurse_day": 18, "target_min_decile": 9, "nurse_fte": 4},
+        )
+        assert r_sim.status_code == 200
+        s_json = r_sim.json()
+        assert s_json["projected_er_visits_avoided"] == 1705.8
+        assert s_json["projected_payer_cost_savings_usd"] == 4755659.79
+
+        r_bad_sim = client.post("/simulate/outreach-roi", json={"target_min_decile": 15})
+        assert r_bad_sim.status_code == 422
+
+        r_mon = client.get("/monitoring/contracts")
+        assert r_mon.status_code == 200
+        m_json = r_mon.json()
+        assert m_json["data_contract_audit"]["pass_rate_pct"] == 100.0
+        assert m_json["care_gap_psi_monitor"]["max_psi"] <= 0.000649
+
+        r_metrics = client.get("/metrics")
+        assert r_metrics.status_code == 200
+        met_json = r_metrics.json()
+        assert met_json["requests_total"] >= 5
+        assert met_json["clinical_gauges"]["hba1c_naive_distortion_pp"] == 18.56
+
+
+def test_scale_benchmark_demo_gif_and_portal(tmp_path):
+    bench = run_scale_benchmark(
+        encounter_sizes=[2000],
+        sql_path=ROOT / "sql" / "prep_synthea_episodes.sql",
+        output_path=tmp_path / "bench.json",
+    )
+    assert len(bench["scales"]) == 1
+    assert bench["scales"][0]["n_encounters"] == 2000
+    assert bench["scales"][0]["contract_pass_rate_pct"] == 100.0
+    assert (tmp_path / "bench.json").exists()
+
+    gif_path = build_demo_gif(out_path=tmp_path / "demo.gif")
+    assert gif_path.exists()
+    assert gif_path.stat().st_size > 10000
+
+    portal_paths = build_clinical_portal(
+        snapshot_path=ROOT / "assets" / "readout_snapshot.json",
+        benchmark_path=tmp_path / "bench.json",
+        site_dir=tmp_path / "site",
+    )
+    assert portal_paths["index"].exists()
+    assert portal_paths["audit_report"].exists()
+    html_text = portal_paths["index"].read_text(encoding="utf-8")
+    assert "Plotly.newPlot" in html_text
+    assert "clinical_audit_report.html" in html_text

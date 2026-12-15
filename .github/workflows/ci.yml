@@ -8,8 +8,13 @@ on:
   schedule:
     - cron: '0 6 * * 1'
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 jobs:
-  verify:
+  lint-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,10 +37,65 @@ jobs:
         run: |
           sqlfluff lint sql/prep_synthea_episodes.sql
 
+      - name: Security scan with Bandit
+        run: |
+          bandit -r ehrmart api.py app.py -ll
+
       - name: Run Synthea EHR pipeline
         run: |
           python -m ehrmart.pipeline
 
+      - name: Run scale benchmark (10K and 60K encounters)
+        run: |
+          python -m ehrmart.benchmark --sizes 10000 60000 --out /tmp/ci_benchmark.json
+
       - name: Run pytest verification suite with coverage
         run: |
           pytest -v --cov=ehrmart --cov-report=term-missing
+
+  container-smoke:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build FastAPI container image
+        run: |
+          docker build -t synthea-cockpit:ci .
+
+      - name: Start container and smoke-test endpoints
+        run: |
+          docker run -d --name cockpit-smoke -p 8000:8000 synthea-cockpit:ci
+          trap 'docker rm -f cockpit-smoke >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/cohort/care-gap | head -c 500
+          curl -fsS http://127.0.0.1:8000/metrics
+          curl -fsS http://127.0.0.1:8000/monitoring/contracts | head -c 400
+
+  deploy-pages:
+    needs: [lint-and-test, container-smoke]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static portal artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

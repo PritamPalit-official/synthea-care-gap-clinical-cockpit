@@ -8,6 +8,7 @@ from typing import Any, Dict
 from ehrmart.analytics import build_readout_snapshot, build_warehouse, save_snapshot
 from ehrmart.charts import generate_all_charts
 from ehrmart.contracts import audit_encounter_contracts, compute_care_gap_psi_monitor
+from ehrmart.report import save_clinical_audit_html
 
 
 def run_pipeline(base_dir: Path | None = None) -> Dict[str, Any]:
@@ -57,6 +58,11 @@ def run_pipeline(base_dir: Path | None = None) -> Dict[str, Any]:
         psi_monitor=psi_monitor,
     )
     save_snapshot(snapshot, snapshot_path)
+    audit_report_path = save_clinical_audit_html(
+        snapshot=snapshot,
+        output_path=root / "assets" / "clinical_audit_report.html",
+        quarantine_df=quarantine_df,
+    )
 
     chart_paths = generate_all_charts(
         snapshot=snapshot,
@@ -70,6 +76,7 @@ def run_pipeline(base_dir: Path | None = None) -> Dict[str, Any]:
         "snapshot": snapshot,
         "contract_audit": contract_audit,
         "psi_monitor": psi_monitor,
+        "audit_report_path": str(audit_report_path),
         "chart_paths": [str(p) for p in chart_paths],
         "exports": [
             str(export_dir / "synthea_clinical_episodes.csv"),

@@ -8,7 +8,7 @@ longitudinal chronic-care cohort matching the exact MITRE Synthea relational sch
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict
+from typing import Any, Dict, Mapping
 
 import numpy as np
 import pandas as pd
@@ -23,6 +23,30 @@ SYNTHEA_TABLES = (
     "procedures",
     "immunizations",
 )
+
+RAW_TABLE_DDL: Dict[str, tuple[str, str]] = {
+    "patients": ("df_patients", "CREATE OR REPLACE TABLE raw_patients AS SELECT * FROM df_patients"),
+    "payers": ("df_payers", "CREATE OR REPLACE TABLE raw_payers AS SELECT * FROM df_payers"),
+    "encounters": ("df_encounters", "CREATE OR REPLACE TABLE raw_encounters AS SELECT * FROM df_encounters"),
+    "conditions": ("df_conditions", "CREATE OR REPLACE TABLE raw_conditions AS SELECT * FROM df_conditions"),
+    "observations": ("df_observations", "CREATE OR REPLACE TABLE raw_observations AS SELECT * FROM df_observations"),
+    "medications": ("df_medications", "CREATE OR REPLACE TABLE raw_medications AS SELECT * FROM df_medications"),
+    "procedures": ("df_procedures", "CREATE OR REPLACE TABLE raw_procedures AS SELECT * FROM df_procedures"),
+    "immunizations": (
+        "df_immunizations",
+        "CREATE OR REPLACE TABLE raw_immunizations AS SELECT * FROM df_immunizations",
+    ),
+}
+
+
+def register_synthea_tables(con: Any, tables: Mapping[str, pd.DataFrame]) -> None:
+    """Register and materialize the 8 normalized Synthea tables into DuckDB safely."""
+    for name, df in tables.items():
+        if name not in RAW_TABLE_DDL:
+            raise ValueError(f"Unsupported Synthea table name: {name}")
+        view_name, ddl = RAW_TABLE_DDL[name]
+        con.register(view_name, df)
+        con.execute(ddl)
 
 PAYER_CONFIG = [
     ("PAY-01", "Medicare", 0.28, 0.27, 0.34, 2.7),
