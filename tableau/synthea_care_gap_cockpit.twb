@@ -20,8 +20,8 @@
       <column caption='Target High-Risk Decile Cutoff' datatype='integer' name='[p_Target_High_Risk_Decile]' param-domain-type='list' role='measure' type='quantitative' value='9'>
         <calculation class='tableau' formula='9' />
         <members>
-          <member value='10' alias='Decile 10 (Top 10%)' />
           <member value='9' alias='Deciles 9-10 (Top 20%)' />
+          <member value='10' alias='Decile 10 (Top 10%)' />
           <member value='8' alias='Deciles 8-10 (Top 30%)' />
           <member value='7' alias='Deciles 7-10 (Top 40%)' />
           <member value='6' alias='Deciles 6-10 (Top 50%)' />
@@ -117,7 +117,7 @@
         <calculation class='tableau' formula='{ FIXED [patient_id] : SUM([er_visit_flag]) }' />
       </column>
       <column caption='Projected Preventable ER Visits Avoided' datatype='real' name='[Calculation_Projected_ER_Avoided]' role='measure' type='quantitative'>
-        <calculation class='tableau' formula='IF [patient_risk_decile] &gt;= [Parameters].[p_Target_High_Risk_Decile] THEN [er_visit_flag] * [Parameters].[p_ER_Reduction_Lift] * MIN(1.0, ([Parameters].[p_Outreach_Calls_Per_Nurse_Day] * [Parameters].[p_Care_Coordinator_FTE] * 250.0) / 13000.0) ELSE 0 END' />
+        <calculation class='tableau' formula='IIF([patient_risk_decile] &gt;= [Parameters].[p_Target_High_Risk_Decile], [er_visit_flag] * [Parameters].[p_ER_Reduction_Lift] * MIN(1.0, ([Parameters].[p_Outreach_Calls_Per_Nurse_Day] * [Parameters].[p_Care_Coordinator_FTE] * 250.0) / 13000.0), 0.0)' />
       </column>
       <column caption='Cohort Mean ER Visit Cost (USD)' datatype='real' name='[Calculation_Mean_ER_Cost]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='{ FIXED : SUM(IF [er_visit_flag] = 1 THEN [total_claim_cost] ELSE 0 END) / SUM([er_visit_flag]) }' />
@@ -144,7 +144,7 @@
               <calculation class='tableau' formula='{ FIXED [payer_name], [condition_code] : AVG({ INCLUDE [patient_id] : MAX([uncontrolled_hba1c_flag]) }) }' />
             </column>
             <column-instance column='[payer_name]' derivation='None' name='[none:payer_name:nk]' pivot='key' type='nominal' />
-            <column-instance column='[Calculation_Nested_LOD_HbA1c]' derivation='User' name='[usr:Calculation_Nested_LOD_HbA1c:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_Nested_LOD_HbA1c]' derivation='Avg' name='[avg:Calculation_Nested_LOD_HbA1c:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
           <aggregation value='true' />
         </view>
@@ -167,7 +167,7 @@
           </pane>
         </panes>
         <rows>[federated.synthea_clinical_episodes].[none:payer_name:nk]</rows>
-        <cols>[federated.synthea_clinical_episodes].[usr:Calculation_Nested_LOD_HbA1c:qk]</cols>
+        <cols>[federated.synthea_clinical_episodes].[avg:Calculation_Nested_LOD_HbA1c:qk]</cols>
       </table>
       <simple-id uuid='{A1B2C3D4-0001-4000-8000-000000000001}' />
     </worksheet>
@@ -187,7 +187,7 @@
               <calculation class='tableau' formula='{ FIXED [payer_name], [condition_code] : AVG({ INCLUDE [patient_id] : MAX([uncontrolled_bp_flag]) }) }' />
             </column>
             <column-instance column='[condition_name]' derivation='None' name='[none:condition_name:nk]' pivot='key' type='nominal' />
-            <column-instance column='[Calculation_Nested_LOD_BP]' derivation='User' name='[usr:Calculation_Nested_LOD_BP:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_Nested_LOD_BP]' derivation='Avg' name='[avg:Calculation_Nested_LOD_BP:qk]' pivot='key' type='quantitative' />
           </datasource-dependencies>
           <aggregation value='true' />
         </view>
@@ -210,7 +210,7 @@
           </pane>
         </panes>
         <rows>[federated.synthea_clinical_episodes].[none:condition_name:nk]</rows>
-        <cols>[federated.synthea_clinical_episodes].[usr:Calculation_Nested_LOD_BP:qk]</cols>
+        <cols>[federated.synthea_clinical_episodes].[avg:Calculation_Nested_LOD_BP:qk]</cols>
       </table>
       <simple-id uuid='{A1B2C3D4-0002-4000-8000-000000000002}' />
     </worksheet>
@@ -251,32 +251,14 @@
       <table>
         <view>
           <datasources>
-            <datasource caption='Parameters' name='Parameters' />
             <datasource caption='synthea_clinical_episodes' name='federated.synthea_clinical_episodes' />
           </datasources>
-          <datasource-dependencies datasource='Parameters'>
-            <column caption='Outreach Calls / Nurse / Day' datatype='integer' name='[p_Outreach_Calls_Per_Nurse_Day]' param-domain-type='range' role='measure' type='quantitative' value='18'>
-              <calculation class='tableau' formula='18' />
-              <range granularity='2' max='36' min='8' />
-            </column>
-            <column caption='Target High-Risk Decile Cutoff' datatype='integer' name='[p_Target_High_Risk_Decile]' param-domain-type='list' role='measure' type='quantitative' value='9'>
-              <calculation class='tableau' formula='9' />
-            </column>
-            <column caption='Care Coordinator RN FTE' datatype='integer' name='[p_Care_Coordinator_FTE]' param-domain-type='range' role='measure' type='quantitative' value='4'>
-              <calculation class='tableau' formula='4' />
-              <range granularity='1' max='12' min='2' />
-            </column>
-            <column caption='ER Reduction Effectiveness' datatype='real' name='[p_ER_Reduction_Lift]' param-domain-type='range' role='measure' type='quantitative' value='0.28'>
-              <calculation class='tableau' formula='0.28' />
-              <range granularity='0.01' max='0.40' min='0.15' />
-            </column>
-          </datasource-dependencies>
           <datasource-dependencies datasource='federated.synthea_clinical_episodes'>
             <column caption='Payer Name' datatype='string' name='[payer_name]' role='dimension' type='nominal' />
             <column caption='ER Visit Flag' datatype='integer' name='[er_visit_flag]' role='measure' type='quantitative' />
             <column caption='Patient Risk Decile' datatype='integer' name='[patient_risk_decile]' role='dimension' type='ordinal' />
             <column caption='Projected Preventable ER Visits Avoided' datatype='real' name='[Calculation_Projected_ER_Avoided]' role='measure' type='quantitative'>
-              <calculation class='tableau' formula='IF [patient_risk_decile] &gt;= [Parameters].[p_Target_High_Risk_Decile] THEN [er_visit_flag] * [Parameters].[p_ER_Reduction_Lift] * MIN(1.0, ([Parameters].[p_Outreach_Calls_Per_Nurse_Day] * [Parameters].[p_Care_Coordinator_FTE] * 250.0) / 13000.0) ELSE 0 END' />
+              <calculation class='tableau' formula='IIF([patient_risk_decile] &gt;= [Parameters].[p_Target_High_Risk_Decile], [er_visit_flag] * [Parameters].[p_ER_Reduction_Lift] * MIN(1.0, ([Parameters].[p_Outreach_Calls_Per_Nurse_Day] * [Parameters].[p_Care_Coordinator_FTE] * 250.0) / 13000.0), 0.0)' />
             </column>
             <column-instance column='[payer_name]' derivation='None' name='[none:payer_name:nk]' pivot='key' type='nominal' />
             <column-instance column='[Calculation_Projected_ER_Avoided]' derivation='Sum' name='[sum:Calculation_Projected_ER_Avoided:qk]' pivot='key' type='quantitative' />
@@ -310,7 +292,7 @@
   <dashboards>
     <dashboard name='Synthea Care-Gap Clinical Cockpit'>
       <style />
-      <size maxheight='900' maxwidth='1440' minheight='900' minwidth='1440' />
+      <size maxheight='780' maxwidth='1360' minheight='780' minwidth='1360' />
       <datasources>
         <datasource caption='Parameters' name='Parameters' />
         <datasource caption='synthea_clinical_episodes' name='federated.synthea_clinical_episodes' />
@@ -346,10 +328,18 @@
   <windows source-height='30'>
     <window class='dashboard' maximized='true' name='Synthea Care-Gap Clinical Cockpit'>
       <viewpoints>
-        <viewpoint name='Nested LOD vs Naive Benchmark' />
-        <viewpoint name='Chronic Pathway Care-Gap Matrix' />
-        <viewpoint name='Risk Decile ER Concentration' />
-        <viewpoint name='Care-Coordinator Capacity Simulator' />
+        <viewpoint name='Nested LOD vs Naive Benchmark'>
+          <zoom type='entire-view' />
+        </viewpoint>
+        <viewpoint name='Chronic Pathway Care-Gap Matrix'>
+          <zoom type='entire-view' />
+        </viewpoint>
+        <viewpoint name='Risk Decile ER Concentration'>
+          <zoom type='entire-view' />
+        </viewpoint>
+        <viewpoint name='Care-Coordinator Capacity Simulator'>
+          <zoom type='entire-view' />
+        </viewpoint>
       </viewpoints>
       <active id='-1' />
       <device-preview />

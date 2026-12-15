@@ -7,6 +7,7 @@
 
 End-to-end MITRE Synthea EHR relational warehouse, **Real MITRE Synthea CSV Bundle Loader**, **Pydantic v2 LOINC clinical data contracts**, **Quarter-over-Quarter Care-Gap PSI drift monitor**, **Tableau XML Workbook (`.twb`)** with nested `{FIXED}/{INCLUDE}` LODs, **FastAPI + Docker microservice**, **Interactive GitHub Pages Clinical Portal**, and **Streamlit clinical pathway cockpit**.
 
+**Live Tableau Public Dashboard:** [https://public.tableau.com/app/profile/pritam.palit/viz/synthea_care_gap_cockpit/SyntheaCare-GapClinicalCockpit](https://public.tableau.com/app/profile/pritam.palit/viz/synthea_care_gap_cockpit/SyntheaCare-GapClinicalCockpit)  
 **Live Streamlit Cockpit:** [https://le2dmtj8tfqccgaxxspqcb.streamlit.app/](https://le2dmtj8tfqccgaxxspqcb.streamlit.app/)  
 **Live Clinical Portal (GitHub Pages):** [https://pritampalit-official.github.io/synthea-care-gap-clinical-cockpit/](https://pritampalit-official.github.io/synthea-care-gap-clinical-cockpit/)
 
