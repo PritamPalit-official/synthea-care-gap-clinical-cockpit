@@ -125,7 +125,7 @@
       <column caption='Projected Payer Cost Savings (USD)' datatype='real' name='[Calculation_Projected_Payer_Savings]' role='measure' type='quantitative'>
         <calculation class='tableau' formula='[Calculation_Projected_ER_Avoided] * AVG([Calculation_Mean_ER_Cost])' />
       </column>
-      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <layout dim-ordering='alphabetic' dim-percentage='0.5' measure-ordering='alphabetic' measure-percentage='0.5' show-structure='true' />
     </datasource>
   </datasources>
   <worksheets>
@@ -156,6 +156,7 @@
         <rows>([federated.synthea_clinical_episodes].[none:payer_name:nk] / [federated.synthea_clinical_episodes].[none:condition_name:nk])</rows>
         <cols>[federated.synthea_clinical_episodes].[usr:Calculation_Nested_LOD_HbA1c:qk]</cols>
       </table>
+      <simple-id uuid='{A1B2C3D4-0001-4000-8000-000000000001}' />
     </worksheet>
     <worksheet name='Chronic Pathway Care-Gap Matrix'>
       <table>
@@ -173,12 +174,16 @@
         <style />
         <panes>
           <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
             <mark class='Square' />
           </pane>
         </panes>
         <rows>[federated.synthea_clinical_episodes].[none:condition_name:nk]</rows>
         <cols>[federated.synthea_clinical_episodes].[usr:Calculation_Nested_LOD_BP:qk]</cols>
       </table>
+      <simple-id uuid='{A1B2C3D4-0002-4000-8000-000000000002}' />
     </worksheet>
     <worksheet name='Risk Decile ER Concentration'>
       <table>
@@ -195,12 +200,16 @@
         <style />
         <panes>
           <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
             <mark class='Bar' />
           </pane>
         </panes>
         <rows>[federated.synthea_clinical_episodes].[sum:er_visit_flag:qk]</rows>
         <cols>[federated.synthea_clinical_episodes].[none:patient_risk_decile:ok]</cols>
       </table>
+      <simple-id uuid='{A1B2C3D4-0003-4000-8000-000000000003}' />
     </worksheet>
     <worksheet name='Care-Coordinator Capacity Simulator'>
       <table>
@@ -219,18 +228,26 @@
         <style />
         <panes>
           <pane>
+            <view>
+              <breakdown value='auto' />
+            </view>
             <mark class='Text' />
           </pane>
         </panes>
         <rows>[federated.synthea_clinical_episodes].[usr:Calculation_Projected_ER_Avoided:qk]</rows>
         <cols>[federated.synthea_clinical_episodes].[usr:Calculation_Projected_Payer_Savings:qk]</cols>
       </table>
+      <simple-id uuid='{A1B2C3D4-0004-4000-8000-000000000004}' />
     </worksheet>
   </worksheets>
   <dashboards>
     <dashboard name='Synthea Care-Gap Clinical Cockpit'>
       <style />
       <size maxheight='900' maxwidth='1440' minheight='900' minwidth='1440' />
+      <datasources>
+        <datasource caption='Parameters' name='Parameters' />
+        <datasource caption='synthea_clinical_episodes' name='federated.synthea_clinical_episodes' />
+      </datasources>
       <zones>
         <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
           <zone h='50000' id='2' name='Nested LOD vs Naive Benchmark' w='50000' x='0' y='0' />
@@ -241,6 +258,10 @@
         <zone h='8000' id='6' mode='slider' param='[Parameters].[p_Outreach_Calls_Per_Nurse_Day]' type-v2='paramctrl' w='20000' x='78000' y='52000' />
         <zone h='8000' id='7' mode='compact' param='[Parameters].[p_Target_High_Risk_Decile]' type-v2='paramctrl' w='20000' x='78000' y='62000' />
       </zones>
+      <devicelayouts>
+        <devicelayout auto-generated='true' name='Phone' />
+      </devicelayouts>
+      <simple-id uuid='{B1B2C3D4-0001-4000-8000-000000000001}' />
     </dashboard>
   </dashboards>
   <windows source-height='30'>
@@ -251,10 +272,101 @@
         <viewpoint name='Risk Decile ER Concentration' />
         <viewpoint name='Care-Coordinator Capacity Simulator' />
       </viewpoints>
+      <active id='-1' />
+      <device-preview />
+      <simple-id uuid='{C1B2C3D4-0001-4000-8000-000000000001}' />
     </window>
-    <window class='worksheet' name='Nested LOD vs Naive Benchmark' />
-    <window class='worksheet' name='Chronic Pathway Care-Gap Matrix' />
-    <window class='worksheet' name='Risk Decile ER Concentration' />
-    <window class='worksheet' name='Care-Coordinator Capacity Simulator' />
+    <window class='worksheet' name='Nested LOD vs Naive Benchmark'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='30'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{C1B2C3D4-0002-4000-8000-000000000002}' />
+    </window>
+    <window class='worksheet' name='Chronic Pathway Care-Gap Matrix'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='30'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{C1B2C3D4-0003-4000-8000-000000000003}' />
+    </window>
+    <window class='worksheet' name='Risk Decile ER Concentration'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='30'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{C1B2C3D4-0004-4000-8000-000000000004}' />
+    </window>
+    <window class='worksheet' name='Care-Coordinator Capacity Simulator'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='30'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{C1B2C3D4-0005-4000-8000-000000000005}' />
+    </window>
   </windows>
 </workbook>
