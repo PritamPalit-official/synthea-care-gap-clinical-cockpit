@@ -16,6 +16,7 @@ WITH obs_pivot AS (
     WHERE code IN ('4548-4', '8480-6', '8462-4', '39156-5')
     GROUP BY encounter
 ),
+
 patient_conditions AS (
     SELECT
         patient AS patient_id,
@@ -25,6 +26,7 @@ patient_conditions AS (
     FROM raw_conditions
     GROUP BY patient
 ),
+
 patient_med_adherence AS (
     SELECT
         patient AS patient_id,
@@ -34,6 +36,7 @@ patient_med_adherence AS (
     FROM raw_medications
     GROUP BY patient
 ),
+
 patient_procedures AS (
     SELECT
         patient AS patient_id,
@@ -41,6 +44,7 @@ patient_procedures AS (
     FROM raw_procedures
     GROUP BY patient
 ),
+
 patient_immunizations AS (
     SELECT
         patient AS patient_id,
@@ -48,6 +52,7 @@ patient_immunizations AS (
     FROM raw_immunizations
     GROUP BY patient
 ),
+
 base_episodes AS (
     SELECT
         e.id AS encounter_id,
@@ -57,6 +62,16 @@ base_episodes AS (
         TRY_CAST(SUBSTR(CAST(e.start AS VARCHAR), 1, 10) AS DATE) AS encounter_date,
         STRFTIME(TRY_CAST(SUBSTR(CAST(e.start AS VARCHAR), 1, 10) AS DATE), '%Y-%m') AS encounter_month,
         LOWER(COALESCE(e.encounterclass, 'ambulatory')) AS encounter_class,
+        GREATEST(
+            1,
+            CAST(
+                DATE_DIFF(
+                    'day',
+                    TRY_CAST(SUBSTR(CAST(e.start AS VARCHAR), 1, 10) AS DATE),
+                    TRY_CAST(SUBSTR(CAST(e.stop AS VARCHAR), 1, 10) AS DATE)
+                ) AS INTEGER
+            ) + 1
+        ) AS time_in_hospital,
         DATE_DIFF(
             'year',
             TRY_CAST(SUBSTR(CAST(p.birthdate AS VARCHAR), 1, 10) AS DATE),
@@ -78,22 +93,25 @@ base_episodes AS (
             ELSE 0
         END AS uncontrolled_hba1c_flag,
         CASE
-            WHEN (obs.systolic_bp_mmhg IS NOT NULL AND obs.systolic_bp_mmhg >= 140.0)
-              OR (obs.diastolic_bp_mmhg IS NOT NULL AND obs.diastolic_bp_mmhg >= 90.0)
-            THEN 1
+            WHEN
+                (obs.systolic_bp_mmhg IS NOT NULL AND obs.systolic_bp_mmhg >= 140.0)
+                OR (obs.diastolic_bp_mmhg IS NOT NULL AND obs.diastolic_bp_mmhg >= 90.0)
+                THEN 1
             ELSE 0
         END AS uncontrolled_bp_flag,
         CASE
-            WHEN COALESCE(pm.med_order_count, 0) = 0
-              OR COALESCE(pm.max_dispenses, 0) < 6
-              OR COALESCE(pm.has_stopped_rx, 0) = 1
-            THEN 1
+            WHEN
+                COALESCE(pm.med_order_count, 0) = 0
+                OR COALESCE(pm.max_dispenses, 0) < 6
+                OR COALESCE(pm.has_stopped_rx, 0) = 1
+                THEN 1
             ELSE 0
         END AS med_adherence_gap_flag,
         CASE
-            WHEN COALESCE(pp.procedure_count, 0) = 0
-              OR COALESCE(pi.immunization_count, 0) = 0
-            THEN 1
+            WHEN
+                COALESCE(pp.procedure_count, 0) = 0
+                OR COALESCE(pi.immunization_count, 0) = 0
+                THEN 1
             ELSE 0
         END AS preventive_care_gap_flag,
         CASE
@@ -107,22 +125,23 @@ base_episodes AS (
         COALESCE(TRY_CAST(e.base_encounter_cost AS DOUBLE), 0.0) AS base_encounter_cost,
         COALESCE(TRY_CAST(e.total_claim_cost AS DOUBLE), 0.0) AS total_claim_cost,
         COALESCE(TRY_CAST(e.payer_coverage AS DOUBLE), 0.0) AS payer_coverage
-    FROM raw_encounters e
-    LEFT JOIN raw_patients p
+    FROM raw_encounters AS e
+    LEFT JOIN raw_patients AS p
         ON e.patient = p.id
-    LEFT JOIN raw_payers pay
+    LEFT JOIN raw_payers AS pay
         ON e.payer = pay.id
-    LEFT JOIN obs_pivot obs
+    LEFT JOIN obs_pivot AS obs
         ON e.id = obs.encounter_id
-    LEFT JOIN patient_conditions pc
+    LEFT JOIN patient_conditions AS pc
         ON e.patient = pc.patient_id
-    LEFT JOIN patient_med_adherence pm
+    LEFT JOIN patient_med_adherence AS pm
         ON e.patient = pm.patient_id
-    LEFT JOIN patient_procedures pp
+    LEFT JOIN patient_procedures AS pp
         ON e.patient = pp.patient_id
-    LEFT JOIN patient_immunizations pi
+    LEFT JOIN patient_immunizations AS pi
         ON e.patient = pi.patient_id
 ),
+
 patient_risk AS (
     SELECT
         patient_id,
@@ -139,6 +158,7 @@ patient_risk AS (
     FROM base_episodes
     GROUP BY patient_id
 ),
+
 patient_deciles AS (
     SELECT
         patient_id,
@@ -146,6 +166,7 @@ patient_deciles AS (
         NTILE(10) OVER (ORDER BY patient_risk_score ASC, patient_id ASC) AS patient_risk_decile
     FROM patient_risk
 )
+
 SELECT
     b.*,
     (
@@ -165,8 +186,8 @@ SELECT
     END AS any_care_gap_flag,
     pd.patient_risk_score,
     pd.patient_risk_decile
-FROM base_episodes b
-INNER JOIN patient_deciles pd
+FROM base_episodes AS b
+INNER JOIN patient_deciles AS pd
     ON b.patient_id = pd.patient_id;
 
 -- Patient-level risk & care-gap cohort grain (1 row per patient)
@@ -197,7 +218,7 @@ FROM clinical_episodes
 GROUP BY patient_id;
 
 -- Nested LOD vs Naive Encounter Benchmark Table
--- Replicates Tableau: {FIXED [Payer_Name], [Condition_Code] : AVG({INCLUDE [Patient_ID] : MAX([Uncontrolled_HbA1c_Flag])})}
+-- Tableau: {FIXED [Payer_Name], [Condition_Code] : AVG({INCLUDE [Patient_ID] : MAX([Uncontrolled_HbA1c_Flag])})}
 CREATE OR REPLACE TABLE payer_condition_lod_benchmarks AS
 WITH patient_payer_cond AS (
     SELECT
@@ -213,6 +234,7 @@ WITH patient_payer_cond AS (
     FROM clinical_episodes
     GROUP BY payer_name, condition_code, condition_name, patient_id
 ),
+
 nested_lod AS (
     SELECT
         payer_name,
@@ -226,6 +248,7 @@ nested_lod AS (
     FROM patient_payer_cond
     GROUP BY payer_name, condition_code, condition_name
 ),
+
 naive_enc AS (
     SELECT
         payer_name,
@@ -239,6 +262,7 @@ naive_enc AS (
     FROM clinical_episodes
     GROUP BY payer_name, condition_code
 )
+
 SELECT
     n.payer_name,
     n.condition_code,
@@ -256,8 +280,9 @@ SELECT
     ROUND(e.encounter_er_rate * 100.0, 2) AS er_visit_rate_pct,
     e.total_er_visits,
     ROUND(e.total_claim_cost_usd, 2) AS total_claim_cost_usd
-FROM nested_lod n
-INNER JOIN naive_enc e
-    ON n.payer_name = e.payer_name
-   AND n.condition_code = e.condition_code
+FROM nested_lod AS n
+INNER JOIN naive_enc AS e
+    ON
+        n.payer_name = e.payer_name
+        AND n.condition_code = e.condition_code
 ORDER BY n.payer_name, n.condition_code;

@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any, Dict
 
 import duckdb
-import numpy as np
 import pandas as pd
 
 from ehrmart.generator import load_or_generate_synthea
@@ -136,7 +135,11 @@ def simulate_care_coordinator_capacity(
 
     engaged = eligible.iloc[:patients_engaged]
     calls_used = int(round(patients_engaged * calls_per_engaged_patient))
-    utilization_pct = round(min(100.0, (calls_used / annual_call_capacity) * 100.0), 1) if annual_call_capacity > 0 else 0.0
+    utilization_pct = (
+        round(min(100.0, (calls_used / annual_call_capacity) * 100.0), 1)
+        if annual_call_capacity > 0
+        else 0.0
+    )
 
     baseline_er_in_engaged = float(engaged["er_visit_count"].sum())
     projected_er_visits_avoided = round(baseline_er_in_engaged * er_reduction_effectiveness, 1)
@@ -169,8 +172,10 @@ def build_readout_snapshot(
     patient_df: pd.DataFrame,
     lod_df: pd.DataFrame,
     source_mode: str,
+    contract_audit: Dict[str, Any] | None = None,
+    psi_monitor: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
-    """Compute verified KPI, LOD distortion, decile, and simulator snapshot dictionary."""
+    """Compute verified KPI, LOD distortion, decile, contract audit, PSI, and simulator snapshot."""
     overall_pat_hba1c = round(float(patient_df["patient_uncontrolled_hba1c_flag"].mean()) * 100.0, 2)
     overall_enc_hba1c = round(float(episodes_df["uncontrolled_hba1c_flag"].mean()) * 100.0, 2)
     overall_pat_bp = round(float(patient_df["patient_uncontrolled_bp_flag"].mean()) * 100.0, 2)
@@ -248,7 +253,7 @@ def build_readout_snapshot(
 
     top_distortion_row = lod_df.sort_values("hba1c_naive_distortion_pp", ascending=False).iloc[0]
 
-    return {
+    snapshot: Dict[str, Any] = {
         "source_mode": source_mode,
         "cohort_summary": {
             "unique_patients": int(patient_df["patient_id"].nunique()),
@@ -285,6 +290,11 @@ def build_readout_snapshot(
         "default_capacity_simulation": default_sim,
         "capacity_simulator_scenarios": simulator_scenarios,
     }
+    if contract_audit is not None:
+        snapshot["data_contract_audit"] = contract_audit
+    if psi_monitor is not None:
+        snapshot["care_gap_psi_monitor"] = psi_monitor
+    return snapshot
 
 
 def save_snapshot(snapshot: Dict[str, Any], path: Path) -> None:

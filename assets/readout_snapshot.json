@@ -953,5 +953,225 @@
       "projected_payer_cost_savings_usd": 6239398.88,
       "er_visits_avoided_per_100_calls": 8.61
     }
-  ]
+  ],
+  "data_contract_audit": {
+    "total_audited": 60000,
+    "valid_records": 60000,
+    "quarantined_records": 0,
+    "pass_rate_pct": 100.0,
+    "quarantine_rate_pct": 0.0,
+    "violations_by_field": {},
+    "contract_bounds": {
+      "hba1c_pct": {
+        "loinc_code": "4548-4",
+        "label": "Hemoglobin A1c",
+        "min": 3.0,
+        "max": 20.0,
+        "units": "%"
+      },
+      "systolic_bp_mmhg": {
+        "loinc_code": "8480-6",
+        "label": "Systolic Blood Pressure",
+        "min": 60.0,
+        "max": 260.0,
+        "units": "mm[Hg]"
+      },
+      "diastolic_bp_mmhg": {
+        "loinc_code": "8462-4",
+        "label": "Diastolic Blood Pressure",
+        "min": 35.0,
+        "max": 160.0,
+        "units": "mm[Hg]"
+      },
+      "time_in_hospital": {
+        "loinc_code": "N/A",
+        "label": "Time in Hospital",
+        "min": 1,
+        "max": null,
+        "units": "days"
+      },
+      "total_claim_cost": {
+        "loinc_code": "N/A",
+        "label": "Total Claim Cost",
+        "min": 0.0,
+        "max": null,
+        "units": "USD"
+      }
+    }
+  },
+  "care_gap_psi_monitor": {
+    "baseline_quarters": [
+      "2025Q1",
+      "2025Q2",
+      "2025Q3"
+    ],
+    "recent_quarter": "2025Q4",
+    "comparison_label": "2025Q4 vs 2025Q1/2025Q2/2025Q3",
+    "baseline_encounters": 22300,
+    "recent_encounters": 7460,
+    "thresholds": {
+      "stable_lt": 0.1,
+      "moderate_lt": 0.25,
+      "significant_ge": 0.25
+    },
+    "max_psi": 0.000649,
+    "overall_status": "Stable",
+    "dimensions": {
+      "uncontrolled_hba1c": {
+        "psi": 0.000162,
+        "status": "Stable",
+        "baseline_rate_pct": 47.55,
+        "recent_rate_pct": 46.92,
+        "delta_pp": -0.63
+      },
+      "uncontrolled_bp": {
+        "psi": 0.000196,
+        "status": "Stable",
+        "baseline_rate_pct": 55.32,
+        "recent_rate_pct": 56.02,
+        "delta_pp": 0.7
+      },
+      "payer_mix": {
+        "psi": 0.000649,
+        "status": "Stable",
+        "categories_count": 6
+      }
+    },
+    "payer_mix_comparison": [
+      {
+        "payer_name": "Aetna",
+        "baseline_q1_q3_pct": 8.43,
+        "recent_q4_pct": 8.7,
+        "delta_pp": 0.27
+      },
+      {
+        "payer_name": "BlueCross",
+        "baseline_q1_q3_pct": 13.6,
+        "recent_q4_pct": 13.39,
+        "delta_pp": -0.21
+      },
+      {
+        "payer_name": "Medicaid",
+        "baseline_q1_q3_pct": 26.22,
+        "recent_q4_pct": 27.01,
+        "delta_pp": 0.79
+      },
+      {
+        "payer_name": "Medicare",
+        "baseline_q1_q3_pct": 27.58,
+        "recent_q4_pct": 26.69,
+        "delta_pp": -0.89
+      },
+      {
+        "payer_name": "Self-Pay",
+        "baseline_q1_q3_pct": 13.56,
+        "recent_q4_pct": 13.57,
+        "delta_pp": 0.01
+      },
+      {
+        "payer_name": "UnitedHealthcare",
+        "baseline_q1_q3_pct": 10.61,
+        "recent_q4_pct": 10.64,
+        "delta_pp": 0.03
+      }
+    ],
+    "quarterly_trajectory": [
+      {
+        "quarter": "2024Q1",
+        "encounters": 7601,
+        "uncontrolled_hba1c_pct": 47.74,
+        "uncontrolled_bp_pct": 55.49,
+        "psi_hba1c": 1.5e-05,
+        "psi_bp": 1.2e-05,
+        "psi_payer_mix": 0.000873,
+        "max_psi": 0.000873,
+        "drift_status": "Stable",
+        "window_role": "Prior Historical"
+      },
+      {
+        "quarter": "2024Q2",
+        "encounters": 7673,
+        "uncontrolled_hba1c_pct": 48.16,
+        "uncontrolled_bp_pct": 53.19,
+        "psi_hba1c": 0.000146,
+        "psi_bp": 0.001839,
+        "psi_payer_mix": 0.001959,
+        "max_psi": 0.001959,
+        "drift_status": "Stable",
+        "window_role": "Prior Historical"
+      },
+      {
+        "quarter": "2024Q3",
+        "encounters": 7468,
+        "uncontrolled_hba1c_pct": 47.63,
+        "uncontrolled_bp_pct": 55.21,
+        "psi_hba1c": 2e-06,
+        "psi_bp": 5e-06,
+        "psi_payer_mix": 0.000643,
+        "max_psi": 0.000643,
+        "drift_status": "Stable",
+        "window_role": "Prior Historical"
+      },
+      {
+        "quarter": "2024Q4",
+        "encounters": 7498,
+        "uncontrolled_hba1c_pct": 47.85,
+        "uncontrolled_bp_pct": 53.88,
+        "psi_hba1c": 3.6e-05,
+        "psi_bp": 0.000839,
+        "psi_payer_mix": 0.001378,
+        "max_psi": 0.001378,
+        "drift_status": "Stable",
+        "window_role": "Prior Historical"
+      },
+      {
+        "quarter": "2025Q1",
+        "encounters": 7365,
+        "uncontrolled_hba1c_pct": 47.49,
+        "uncontrolled_bp_pct": 55.45,
+        "psi_hba1c": 1e-06,
+        "psi_bp": 7e-06,
+        "psi_payer_mix": 0.00019,
+        "max_psi": 0.00019,
+        "drift_status": "Stable",
+        "window_role": "Baseline Q1-Q3"
+      },
+      {
+        "quarter": "2025Q2",
+        "encounters": 7477,
+        "uncontrolled_hba1c_pct": 46.9,
+        "uncontrolled_bp_pct": 54.63,
+        "psi_hba1c": 0.000168,
+        "psi_bp": 0.000192,
+        "psi_payer_mix": 0.000783,
+        "max_psi": 0.000783,
+        "drift_status": "Stable",
+        "window_role": "Baseline Q1-Q3"
+      },
+      {
+        "quarter": "2025Q3",
+        "encounters": 7458,
+        "uncontrolled_hba1c_pct": 48.26,
+        "uncontrolled_bp_pct": 55.89,
+        "psi_hba1c": 0.000199,
+        "psi_bp": 0.000129,
+        "psi_payer_mix": 0.000635,
+        "max_psi": 0.000635,
+        "drift_status": "Stable",
+        "window_role": "Baseline Q1-Q3"
+      },
+      {
+        "quarter": "2025Q4",
+        "encounters": 7460,
+        "uncontrolled_hba1c_pct": 46.92,
+        "uncontrolled_bp_pct": 56.02,
+        "psi_hba1c": 0.000162,
+        "psi_bp": 0.000196,
+        "psi_payer_mix": 0.000649,
+        "max_psi": 0.000649,
+        "drift_status": "Stable",
+        "window_role": "Recent Q4"
+      }
+    ]
+  }
 }

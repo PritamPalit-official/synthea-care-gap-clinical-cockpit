@@ -28,6 +28,9 @@ def load_cockpit_assets():
     if not (SNAPSHOT_PATH.exists() and PATIENT_CSV.exists() and LOD_CSV.exists()):
         run_pipeline(ROOT)
     snapshot = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    if "data_contract_audit" not in snapshot or "care_gap_psi_monitor" not in snapshot:
+        run_pipeline(ROOT)
+        snapshot = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
     patient_df = pd.read_csv(PATIENT_CSV)
     lod_df = pd.read_csv(LOD_CSV)
     return snapshot, patient_df, lod_df
@@ -48,7 +51,10 @@ kpi2.metric("Longitudinal Encounters", f"{cs['total_encounters']:,}")
 kpi3.metric(
     "Nested LOD HbA1c >=9%",
     f"{cs['patient_nested_uncontrolled_hba1c_pct']:.1f}%",
-    delta=f"Naive: {cs['naive_encounter_uncontrolled_hba1c_pct']:.1f}% (+{cs['overall_hba1c_naive_distortion_pp']:.1f} pp)",
+    delta=(
+        f"Naive: {cs['naive_encounter_uncontrolled_hba1c_pct']:.1f}% "
+        f"(+{cs['overall_hba1c_naive_distortion_pp']:.1f} pp)"
+    ),
     delta_color="inverse",
 )
 kpi4.metric(
@@ -64,12 +70,13 @@ kpi5.metric(
     delta_color="off",
 )
 
-tab1, tab2, tab3, tab4 = st.tabs(
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
     [
         "Nested LOD Benchmarks",
         "Care-Coordinator Simulator",
         "Pathway & Risk Deciles",
         "Tableau LOD Spec & Charts",
+        "Data Contracts & PSI Drift",
     ]
 )
 
@@ -148,3 +155,61 @@ with tab4:
     img_col3, img_col4 = st.columns(2)
     img_col3.image(str(ROOT / "images" / "03_risk_decile_er_burden.png"), use_container_width=True)
     img_col4.image(str(ROOT / "images" / "04_care_coordinator_capacity_simulator.png"), use_container_width=True)
+
+with tab5:
+    st.subheader("Pydantic v2 LOINC Data Contracts & Care-Gap PSI Drift Monitor")
+    audit = snapshot["data_contract_audit"]
+    psi_mon = snapshot["care_gap_psi_monitor"]
+    dims = psi_mon["dimensions"]
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Encounters Audited", f"{audit['total_audited']:,}")
+    c2.metric("Contract Pass Rate", f"{audit['pass_rate_pct']:.2f}%")
+    c3.metric("Quarantined Errors", f"{audit['quarantined_records']:,}")
+    c4.metric(
+        f"Max PSI ({psi_mon['recent_quarter']} vs Q1-Q3)",
+        f"{psi_mon['max_psi']:.4f}",
+        delta=psi_mon["overall_status"],
+        delta_color="normal" if psi_mon["overall_status"] == "Stable" else "inverse",
+    )
+
+    p1, p2, p3 = st.columns(3)
+    p1.metric(
+        "Uncontrolled HbA1c PSI",
+        f"{dims['uncontrolled_hba1c']['psi']:.4f}",
+        delta=f"{dims['uncontrolled_hba1c']['delta_pp']:+.2f} pp ({dims['uncontrolled_hba1c']['status']})",
+    )
+    p2.metric(
+        "Uncontrolled BP PSI",
+        f"{dims['uncontrolled_bp']['psi']:.4f}",
+        delta=f"{dims['uncontrolled_bp']['delta_pp']:+.2f} pp ({dims['uncontrolled_bp']['status']})",
+    )
+    p3.metric(
+        "Payer Mix PSI",
+        f"{dims['payer_mix']['psi']:.4f}",
+        delta=f"{dims['payer_mix']['categories_count']} payers ({dims['payer_mix']['status']})",
+    )
+
+    chart_05 = ROOT / "images" / "05_loinc_contract_and_psi_drift.png"
+    if chart_05.exists():
+        st.image(str(chart_05), use_container_width=True)
+
+    col_bounds, col_traj = st.columns(2)
+    with col_bounds:
+        st.markdown("**Enforced `EncounterRecord` LOINC & Encounter Bounds**")
+        bounds_rows = [
+            {
+                "Field": field,
+                "LOINC": spec["loinc_code"],
+                "Label": spec["label"],
+                "Min": spec["min"],
+                "Max": spec["max"] if spec["max"] is not None else "Unbounded",
+                "Units": spec["units"],
+            }
+            for field, spec in audit["contract_bounds"].items()
+        ]
+        st.dataframe(pd.DataFrame(bounds_rows), use_container_width=True, hide_index=True)
+
+    with col_traj:
+        st.markdown("**Quarter-over-Quarter PSI Drift Trajectory**")
+        st.dataframe(pd.DataFrame(psi_mon["quarterly_trajectory"]), use_container_width=True, hide_index=True)

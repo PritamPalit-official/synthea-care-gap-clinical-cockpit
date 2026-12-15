@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.coverage
+coverage.xml
 .streamlit/
 data/raw/*.csv
 data/export/synthea_clinical_episodes.csv

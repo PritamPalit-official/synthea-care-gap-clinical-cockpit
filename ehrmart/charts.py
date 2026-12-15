@@ -6,12 +6,13 @@ from pathlib import Path
 from typing import Any, Dict
 
 import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from ehrmart.analytics import simulate_care_coordinator_capacity
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+from ehrmart.analytics import simulate_care_coordinator_capacity  # noqa: E402
 
 plt.rcParams["text.parse_math"] = False
 plt.rcParams["font.family"] = "DejaVu Sans"
@@ -25,7 +26,7 @@ def generate_all_charts(
     lod_df: pd.DataFrame,
     images_dir: Path,
 ) -> list[Path]:
-    """Generate all 4 cockpit charts and return their paths."""
+    """Generate all cockpit charts and return their paths."""
     images_dir.mkdir(parents=True, exist_ok=True)
     paths = [
         _plot_nested_lod_vs_naive(snapshot, images_dir / "01_nested_lod_vs_naive_payer_gap.png"),
@@ -33,6 +34,12 @@ def generate_all_charts(
         _plot_risk_decile_er_burden(snapshot, images_dir / "03_risk_decile_er_burden.png"),
         _plot_capacity_simulator(patient_df, images_dir / "04_care_coordinator_capacity_simulator.png"),
     ]
+    if "data_contract_audit" in snapshot and "care_gap_psi_monitor" in snapshot:
+        paths.append(
+            _plot_loinc_contract_and_psi_drift(
+                snapshot, images_dir / "05_loinc_contract_and_psi_drift.png"
+            )
+        )
     return paths
 
 
@@ -116,7 +123,10 @@ def _plot_nested_lod_vs_naive(snapshot: Dict[str, Any], out_path: Path) -> Path:
     fig.text(
         0.125,
         0.905,
-        f"Repeat-visit uncontrolled patients inflate naive encounter benchmarks by up to +{max_distortion:.1f} pp over true patient rates",
+        (
+            f"Repeat-visit uncontrolled patients inflate naive encounter benchmarks by up to "
+            f"+{max_distortion:.1f} pp over true patient rates"
+        ),
         fontsize=10,
         color="#475569",
     )
@@ -133,8 +143,12 @@ def _plot_condition_care_gap_matrix(lod_df: pd.DataFrame, out_path: Path) -> Pat
         .apply(
             lambda g: pd.Series(
                 {
-                    "Nested HbA1c >=9%": float(np.average(g["nested_lod_hba1c_pct"], weights=g["unique_patients"])),
-                    "Naive HbA1c >=9%": float(np.average(g["naive_encounter_hba1c_pct"], weights=g["total_encounters"])),
+                    "Nested HbA1c >=9%": float(
+                        np.average(g["nested_lod_hba1c_pct"], weights=g["unique_patients"])
+                    ),
+                    "Naive HbA1c >=9%": float(
+                        np.average(g["naive_encounter_hba1c_pct"], weights=g["total_encounters"])
+                    ),
                     "Nested BP >=140/90": float(np.average(g["nested_lod_bp_pct"], weights=g["unique_patients"])),
                     "Med Adherence Gap": float(np.average(g["patient_med_gap_pct"], weights=g["unique_patients"])),
                     "ER Visit Rate": float(np.average(g["er_visit_rate_pct"], weights=g["total_encounters"])),
@@ -350,6 +364,191 @@ def _plot_capacity_simulator(patient_df: pd.DataFrame, out_path: Path) -> Path:
         y=0.985,
     )
     fig.tight_layout(rect=[0, 0, 1, 0.87])
+    fig.savefig(out_path, dpi=180)
+    plt.close(fig)
+    return out_path
+
+
+def _plot_loinc_contract_and_psi_drift(snapshot: Dict[str, Any], out_path: Path) -> Path:
+    audit = snapshot["data_contract_audit"]
+    psi_mon = snapshot["care_gap_psi_monitor"]
+    traj = pd.DataFrame(psi_mon["quarterly_trajectory"])
+    dims = psi_mon["dimensions"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.8), dpi=180)
+    fig.patch.set_facecolor("#FFFFFF")
+
+    # Left panel: Quarter-over-Quarter PSI Drift Trajectory
+    ax1.set_facecolor("#F8FAFC")
+    x = np.arange(len(traj))
+    ax1.axhspan(0.0, 0.10, color="#DCFCE7", alpha=0.45, zorder=1)
+    ax1.axhline(0.10, color="#D97706", linestyle="--", linewidth=1.4, zorder=2)
+    ax1.axhline(0.25, color="#DC2626", linestyle="--", linewidth=1.4, zorder=2)
+
+    ax1.plot(
+        x,
+        traj["psi_hba1c"],
+        marker="o",
+        linewidth=2.2,
+        color="#0F766E",
+        label=f"Uncontrolled HbA1c (Q4 PSI={dims['uncontrolled_hba1c']['psi']:.4f})",
+        zorder=4,
+    )
+    ax1.plot(
+        x,
+        traj["psi_bp"],
+        marker="s",
+        linewidth=2.2,
+        color="#2563EB",
+        label=f"Uncontrolled BP (Q4 PSI={dims['uncontrolled_bp']['psi']:.4f})",
+        zorder=4,
+    )
+    ax1.plot(
+        x,
+        traj["psi_payer_mix"],
+        marker="^",
+        linewidth=2.2,
+        color="#7C3AED",
+        label=f"Payer Mix (Q4 PSI={dims['payer_mix']['psi']:.4f})",
+        zorder=4,
+    )
+
+    if len(x) > 0:
+        ax1.axvspan(len(x) - 1.35, len(x) - 0.65, color="#E0F2FE", alpha=0.55, zorder=1)
+
+    ax1.text(
+        0.05,
+        0.106,
+        "Moderate Shift Threshold (PSI = 0.10)",
+        fontsize=8.3,
+        color="#B45309",
+        fontweight="bold",
+    )
+    ax1.text(
+        0.05,
+        0.256,
+        "Significant Drift Threshold (PSI = 0.25)",
+        fontsize=8.3,
+        color="#B91C1C",
+        fontweight="bold",
+    )
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(traj["quarter"], rotation=25, ha="right", fontsize=8.8, fontweight="bold", color="#1E293B")
+    ax1.set_ylim(-0.01, 0.30)
+    ax1.set_ylabel("Population Stability Index (PSI)", fontsize=9.8, fontweight="bold", color="#334155")
+    ax1.set_xlabel("Clinical Quarter (vs. Baseline Q1-Q3)", fontsize=9.8, fontweight="bold", color="#334155")
+    ax1.set_title("Quarter-over-Quarter Care-Gap PSI Drift Monitor", fontsize=11.2, fontweight="bold", pad=10)
+    ax1.grid(True, linestyle="--", alpha=0.45, zorder=1)
+    ax1.spines["top"].set_visible(False)
+    ax1.spines["right"].set_visible(False)
+    ax1.legend(loc="center left", bbox_to_anchor=(0.02, 0.56), fontsize=8.3, frameon=True, facecolor="#FFFFFF")
+
+    # Right panel: Baseline Q1-Q3 vs Recent Q4 Rates & Payer Mix
+    ax2.set_facecolor("#F8FAFC")
+    payer_rows = {r["payer_name"]: r for r in psi_mon["payer_mix_comparison"]}
+    comp_labels = [
+        "Uncontrolled HbA1c >=9%",
+        "Uncontrolled BP >=140/90",
+        "Medicare Share",
+        "Medicaid Share",
+        "BlueCross Share",
+        "Self-Pay Share",
+    ]
+    baseline_vals = [
+        dims["uncontrolled_hba1c"]["baseline_rate_pct"],
+        dims["uncontrolled_bp"]["baseline_rate_pct"],
+        payer_rows.get("Medicare", {}).get("baseline_q1_q3_pct", 0.0),
+        payer_rows.get("Medicaid", {}).get("baseline_q1_q3_pct", 0.0),
+        payer_rows.get("BlueCross", {}).get("baseline_q1_q3_pct", 0.0),
+        payer_rows.get("Self-Pay", {}).get("baseline_q1_q3_pct", 0.0),
+    ]
+    recent_vals = [
+        dims["uncontrolled_hba1c"]["recent_rate_pct"],
+        dims["uncontrolled_bp"]["recent_rate_pct"],
+        payer_rows.get("Medicare", {}).get("recent_q4_pct", 0.0),
+        payer_rows.get("Medicaid", {}).get("recent_q4_pct", 0.0),
+        payer_rows.get("BlueCross", {}).get("recent_q4_pct", 0.0),
+        payer_rows.get("Self-Pay", {}).get("recent_q4_pct", 0.0),
+    ]
+
+    y = np.arange(len(comp_labels))
+    bar_h = 0.36
+    ax2.barh(
+        y + bar_h / 2,
+        baseline_vals,
+        height=bar_h,
+        color="#64748B",
+        label=f"Baseline Q1-Q3 ({psi_mon['baseline_encounters']:,} enc)",
+        zorder=3,
+    )
+    ax2.barh(
+        y - bar_h / 2,
+        recent_vals,
+        height=bar_h,
+        color="#0F766E",
+        label=f"Recent {psi_mon['recent_quarter']} ({psi_mon['recent_encounters']:,} enc)",
+        zorder=3,
+    )
+
+    for idx, (b_val, r_val) in enumerate(zip(baseline_vals, recent_vals)):
+        ax2.text(
+            b_val + 0.8,
+            idx + bar_h / 2,
+            f"{b_val:.1f}%",
+            va="center",
+            ha="left",
+            fontsize=8.0,
+            color="#334155",
+        )
+        ax2.text(
+            r_val + 0.8,
+            idx - bar_h / 2,
+            f"{r_val:.1f}%",
+            va="center",
+            ha="left",
+            fontsize=8.0,
+            fontweight="bold",
+            color="#0F766E",
+        )
+
+    ax2.set_yticks(y)
+    ax2.set_yticklabels(comp_labels, fontsize=9.0, fontweight="bold", color="#1E293B")
+    ax2.invert_yaxis()
+    max_bar = max(max(baseline_vals), max(recent_vals), 10.0)
+    ax2.set_xlim(0, max_bar + 12.0)
+    ax2.set_xlabel("Encounter Share / Rate (%)", fontsize=9.8, fontweight="bold", color="#334155")
+    ax2.set_title(
+        f"Baseline Q1-Q3 vs. {psi_mon['recent_quarter']} Distribution Stability",
+        fontsize=11.2,
+        fontweight="bold",
+        pad=10,
+    )
+    ax2.grid(axis="x", linestyle="--", alpha=0.45, zorder=1)
+    ax2.spines["top"].set_visible(False)
+    ax2.spines["right"].set_visible(False)
+    ax2.legend(loc="lower right", fontsize=8.3, frameon=True, facecolor="#FFFFFF")
+
+    fig.suptitle(
+        "Pydantic v2 LOINC Data Contracts & Care-Gap PSI Drift Governance",
+        fontsize=13.5,
+        fontweight="bold",
+        color="#0F172A",
+        y=0.98,
+    )
+    fig.text(
+        0.5,
+        0.922,
+        (
+            f"Contract Audit: {audit['valid_records']:,}/{audit['total_audited']:,} encounters passed "
+            f"({audit['pass_rate_pct']:.2f}%, {audit['quarantined_records']} quarantined) | "
+            f"Q4 vs Q1-Q3 Max PSI = {psi_mon['max_psi']:.4f} ({psi_mon['overall_status']})"
+        ),
+        ha="center",
+        fontsize=9.6,
+        color="#475569",
+    )
+    fig.tight_layout(rect=[0, 0, 1, 0.89])
     fig.savefig(out_path, dpi=180)
     plt.close(fig)
     return out_path

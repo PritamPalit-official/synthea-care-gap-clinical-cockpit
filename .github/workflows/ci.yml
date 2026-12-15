@@ -5,6 +5,8 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  schedule:
+    - cron: '0 6 * * 1'
 
 jobs:
   verify:
@@ -22,10 +24,18 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Lint Python with Ruff
+        run: |
+          ruff check .
+
+      - name: Lint DuckDB SQL with SQLFluff
+        run: |
+          sqlfluff lint sql/prep_synthea_episodes.sql
+
       - name: Run Synthea EHR pipeline
         run: |
           python -m ehrmart.pipeline
 
-      - name: Run pytest verification suite
+      - name: Run pytest verification suite with coverage
         run: |
-          pytest -v
+          pytest -v --cov=ehrmart --cov-report=term-missing
