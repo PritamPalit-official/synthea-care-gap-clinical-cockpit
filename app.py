@@ -9,6 +9,13 @@ import pandas as pd
 import streamlit as st
 
 from ehrmart.analytics import simulate_care_coordinator_capacity
+from ehrmart.copilot import (
+    PRESET_CLINICAL_QUESTIONS,
+    build_outreach_queue,
+    query_clinical_cohort,
+    resolve_clinical_question,
+    safe_read_secret,
+)
 from ehrmart.pipeline import run_pipeline
 from ehrmart.report import render_clinical_audit_html
 from ehrmart.synthea_loader import run_synthea_bundle_pipeline
@@ -148,13 +155,14 @@ kpi5.metric(
     delta_color="off",
 )
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
     [
         "Nested LOD Benchmarks",
         "Care-Coordinator Simulator",
         "Pathway & Risk Deciles",
         "Tableau LOD Spec & Charts",
         "Data Contracts & PSI Drift",
+        "Clinical Copilot & Outreach",
     ]
 )
 
@@ -295,3 +303,63 @@ with tab5:
     with col_traj:
         st.markdown("**Quarter-over-Quarter PSI Drift Trajectory**")
         st.dataframe(pd.DataFrame(psi_mon["quarterly_trajectory"]), use_container_width=True, hide_index=True)
+
+with tab6:
+    st.subheader("Clinical SQL Copilot & Care-Coordinator Outreach Queue")
+    cl1, cl2 = st.columns([1.2, 1.8])
+    preset_c = cl1.selectbox("Clinical Question Preset", options=list(PRESET_CLINICAL_QUESTIONS.keys()), index=0)
+    custom_c = cl2.text_input(
+        "Or ask a cohort question",
+        placeholder="e.g., Show ER burden by risk decile or uncontrolled BP by payer",
+    )
+    clinical_prompt = custom_c.strip() or preset_c
+    gemini_c_key = safe_read_secret("GEMINI_API_KEY")
+    c_resolved = resolve_clinical_question(clinical_prompt, api_key=str(gemini_c_key) if gemini_c_key else None)
+
+    st.caption(f"Routing Mode: **{c_resolved['mode']}** — {c_resolved['explanation']}")
+    c_sql = st.text_area(
+        "Read-Only DuckDB Clinical SQL (`patient_cohort`, `payer_lod_benchmarks`)",
+        value=c_resolved["sql"],
+        height=160,
+        key="clinical_copilot_sql",
+    )
+    c_df, c_err = query_clinical_cohort(c_sql, patient_df=patient_df, lod_df=lod_df, max_rows=500)
+    if c_err:
+        st.error(c_err)
+    else:
+        st.dataframe(c_df, use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download Clinical Query CSV",
+            data=c_df.to_csv(index=False).encode("utf-8"),
+            file_name="synthea_clinical_query.csv",
+            mime="text/csv",
+        )
+
+    st.divider()
+    st.markdown("#### Interactive RN Care-Coordinator Outreach Queue (`st.data_editor`)")
+    min_q_decile = st.slider("Minimum Patient Risk Decile for Outreach", min_value=7, max_value=10, value=9)
+    outreach_base = build_outreach_queue(patient_df, min_decile=min_q_decile, limit=50)
+    edited_outreach = st.data_editor(
+        outreach_base,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Outreach_Status": st.column_config.SelectboxColumn(
+                "Outreach Status",
+                options=["Pending", "Scheduled", "Completed", "Declined"],
+                required=True,
+            ),
+            "Assigned_RN": st.column_config.SelectboxColumn(
+                "Assigned RN",
+                options=["Care_Team_A", "Care_Team_B", "Telehealth_RN", "CHW_Home_Visit"],
+                required=True,
+            ),
+        },
+        key="rn_outreach_editor",
+    )
+    st.download_button(
+        "Export Assigned RN Outreach Roster (CSV)",
+        data=edited_outreach.to_csv(index=False).encode("utf-8"),
+        file_name="rn_care_coordinator_outreach_roster.csv",
+        mime="text/csv",
+    )
